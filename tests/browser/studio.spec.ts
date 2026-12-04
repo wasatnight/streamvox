@@ -61,3 +61,46 @@ test('Kokoro real audio from queue, pause and skip', async ({ page, request }) =
   await page.getByRole('button', { name: 'Saltar', exact: true }).click();
   await expect(page.getByText('En espera', { exact: true })).toBeVisible();
 });
+
+test('voice selection stays separate from audible sample preparation', async ({ page }) => {
+  const server = 'http://127.0.0.1:4783/v1';
+  const accessHeaders = {
+    'Access-Control-Allow-Origin': 'http://127.0.0.1:5173',
+    'Access-Control-Allow-Headers': 'Content-Type, X-StreamVox',
+  };
+  await page.route(server + '/**', route => {
+    const url = route.request().url();
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: accessHeaders });
+    if (url === server + '/status') return route.fulfill({
+      headers: accessHeaders, json: { installed: true, downloading: false, received: 0, total: 1, error: null },
+    });
+    return route.fulfill({ status: 503, headers: accessHeaders });
+  });
+  let release = () => {};
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route(server + '/speech', async route => {
+    await pending;
+    await route.abort().catch(() => {});
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  try {
+    await page.goto('/#studio/voices');
+    const dora = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Dora', exact: true }) });
+    const bella = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Bella', exact: true }) });
+    await bella.getByRole('button', { name: 'Usar voz' }).click();
+    await expect(bella.getByRole('button', { name: 'Predeterminada · EN' })).toBeVisible();
+    await expect(dora.getByRole('button', { name: 'Usar voz' })).toBeVisible();
+    await expect(page.getByText('Preparando muestra…', { exact: true })).toHaveCount(0);
+    const listen = dora.getByRole('button', { name: 'Escuchar Dora' });
+    await expect(listen).toHaveText('Escuchar');
+    await listen.click();
+    await expect(dora.getByRole('status')).toHaveText('Preparando muestra…');
+    await expect(bella.getByRole('button', { name: 'Escuchar Bella' })).toBeDisabled();
+    await dora.getByRole('button', { name: 'Detener muestra · Dora' }).click();
+    await expect(dora.getByRole('status')).toHaveCount(0);
+    await expect(listen).toBeEnabled();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  } finally {
+    release();
+  }
+});

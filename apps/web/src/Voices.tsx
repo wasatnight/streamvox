@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AudioLines, Download, ExternalLink, Headphones, Heart, Play, Search, Trash2 } from 'lucide-react';
+import { AudioLines, Download, ExternalLink, Headphones, Heart, Play, Search, Square, Trash2 } from 'lucide-react';
 import { kokoroVoices, model } from '../../../packages/core/engines';
 import type { Voice } from '../../../packages/types';
 import { VoiceRouting } from './VoiceRouting';
@@ -22,7 +22,7 @@ export function Library() {
   const filtered = voices.filter(voice => (!language || voice.language === language) && (!engine || voice.engine === engine) &&
     (!favorite || s.favorites.includes(keyFor(voice))) && (voice.name + ' ' + voice.locale).toLowerCase().includes(term.trim().toLowerCase()));
   return <>
-    <PageTitle title={t('Biblioteca de voces', 'Voice library')} description={t('Escucha, guarda y elige la voz predeterminada de cada idioma.', 'Listen, save, and choose the default voice for each language.')} />
+    <PageTitle title={t('Biblioteca de voces', 'Voice library')} description={t('Escuchar reproduce una muestra. Usar voz cambia la voz del chat para el idioma indicado.', 'Listen plays a sample. Use voice changes the chat voice for the listed language.')} />
     <ModelPanel />
     <div className="filters">
       <label className="search"><Search size={18} /><input value={term} onChange={event => setTerm(event.target.value)} placeholder={t('Buscar una voz', 'Find a voice')} aria-label={t('Buscar una voz', 'Find a voice')} /></label>
@@ -30,6 +30,7 @@ export function Library() {
       <select value={engine} onChange={event => setEngine(event.target.value)} aria-label={t('Filtrar motor', 'Filter by engine')}><option value="">{t('Todos los motores', 'All engines')}</option><option value="kokoro">Kokoro</option><option value="browser">Web Speech</option></select>
       <button className="button secondary" aria-pressed={favorite} onClick={() => setFavorite(!favorite)}><Heart size={16} />{t('Favoritas', 'Favorites')}</button>
     </div>
+    {s.muted && <p className="hint library-notice" role="status">{t('Desactiva el silencio de emergencia en el reproductor para escuchar muestras.', 'Turn off emergency mute in the player to hear samples.')}</p>}
     <section className="panel voice-list" aria-label={t('Resultados de voces', 'Voice results')}>
       {filtered.length ? filtered.map(voice => <VoiceRow voice={voice} key={keyFor(voice)} />) : <div className="empty"><Headphones size={28} /><strong>{t('No hay voces con estos filtros', 'No voices match these filters')}</strong></div>}
     </section>
@@ -43,6 +44,11 @@ function VoiceRow({ voice }: { voice: Voice }) {
   const id = keyFor(voice);
   const saved = s.favorites.includes(id);
   const selected = s.voiceIds[voice.language] === id;
+  const track = s.track;
+  const sampling = track?.voice && track.title === voice.name && !track.source && keyFor(track.voice) === id;
+  const loading = sampling && s.state === 'loading';
+  const voiceLanguage = voice.language.toUpperCase();
+  const action = sampling ? t('Detener muestra', 'Stop sample') : t('Escuchar', 'Listen');
   return <article className="voice-row">
     <span className="track-icon"><AudioLines size={22} /></span>
     <div className="voice-details"><h3>{voice.name}</h3><p>{voice.locale} · {voice.engine === 'kokoro' ? 'Kokoro' : 'Web Speech'} · {voice.installed ? t('Disponible', 'Available') : t('Requiere modelo', 'Model required')}</p>
@@ -53,8 +59,17 @@ function VoiceRow({ voice }: { voice: Voice }) {
     </div>
     <div className="voice-actions">
       <button className="icon" aria-label={t('Favorita ', 'Favorite ') + voice.name} aria-pressed={saved} onClick={() => s.prefs({ favorites: saved ? s.favorites.filter(item => item !== id) : [...s.favorites, id] })}><Heart size={18} fill={saved ? 'currentColor' : 'none'} /></button>
-      <button className="icon" disabled={!voice.installed || s.state !== 'idle' || s.muted} aria-label={t('Escuchar ', 'Listen to ') + voice.name} onClick={() => s.preview({ title: voice.name, text: sample(voice.language), language: voice.language, voice })}><Play size={18} /></button>
-      <button className="button secondary small-button" disabled={!voice.installed} aria-pressed={selected} onClick={() => s.prefs({ voiceIds: { ...s.voiceIds, [voice.language]: selected ? '' : id } })}>{selected ? t('Predeterminada', 'Default') : t('Usar voz', 'Use voice')}</button>
+      <button className="button secondary small-button" disabled={!sampling && (!voice.installed || s.state !== 'idle' || s.muted)}
+        aria-label={sampling ? action + ' · ' + voice.name : t('Escuchar ', 'Listen to ') + voice.name}
+        onClick={() => sampling ? s.skip() : s.preview({ title: voice.name, text: sample(voice.language), language: voice.language, voice })}>
+        {sampling ? <Square size={15} /> : <Play size={15} />}{action}
+      </button>
+      <button className="button secondary small-button" disabled={!voice.installed} aria-pressed={selected}
+        onClick={() => s.prefs({ voiceIds: { ...s.voiceIds, [voice.language]: selected ? '' : id } })}>
+        {selected ? t('Predeterminada', 'Default') + ' · ' + voiceLanguage : t('Usar voz', 'Use voice')}
+      </button>
+      {sampling && <small className="voice-sample-status" role="status">{loading ? t('Preparando muestra…', 'Preparing sample…') :
+        s.state === 'paused' ? t('Muestra en pausa', 'Sample paused') : t('Reproduciendo muestra', 'Playing sample')}</small>}
     </div>
   </article>;
 }
