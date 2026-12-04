@@ -42,6 +42,16 @@ function reset() {
   unlock.hidden = !requiresActivation;
 }
 
+// Bound compressor overshoot while leaving normal speech levels linear.
+const voiceCeilingCurve = Float32Array.from({ length: 4097 }, (_, index) => {
+  const sample = index / 2048 - 1;
+  const threshold = 10 ** (-3 / 20);
+  const range = 10 ** (-1 / 20) - threshold;
+  const magnitude = Math.abs(sample);
+  if (magnitude <= threshold) return sample;
+  return Math.sign(sample) * (threshold + range * Math.tanh((magnitude - threshold) / range));
+});
+
 function graph() {
   if (context) return;
   context = new AudioContext();
@@ -56,7 +66,9 @@ function graph() {
   limiter.release.value = 0.1;
   analyser = context.createAnalyser();
   analyser.fftSize = samples.length;
-  input.connect(gain).connect(limiter).connect(analyser).connect(context.destination);
+  const peakGuard = context.createWaveShaper();
+  peakGuard.curve = voiceCeilingCurve;
+  input.connect(gain).connect(limiter).connect(peakGuard).connect(analyser).connect(context.destination);
   audio.addEventListener('ended', () => { feedback = 'ended'; });
   audio.addEventListener('error', () => { feedback = 'error'; });
 }

@@ -82,6 +82,16 @@ export function unlockAudio() {
   if (context.state === 'suspended') void context.resume().catch(() => {});
 }
 
+// Bound compressor overshoot while leaving normal speech levels linear.
+const voiceCeilingCurve = Float32Array.from({ length: 4097 }, (_, index) => {
+  const sample = index / 2048 - 1;
+  const threshold = 10 ** (-3 / 20);
+  const range = 10 ** (-1 / 20) - threshold;
+  const magnitude = Math.abs(sample);
+  if (magnitude <= threshold) return sample;
+  return Math.sign(sample) * (threshold + range * Math.tanh((magnitude - threshold) / range));
+});
+
 const kokoro: TTSEngine = {
   async start({ text, voice, speed, volume, sink, output, title, source }, signal) {
     const clip = output === 'obs' ? crypto.randomUUID() : undefined;
@@ -110,7 +120,9 @@ const kokoro: TTSEngine = {
     limiter.ratio.value = 20;
     limiter.attack.value = 0.002;
     limiter.release.value = 0.1;
-    gain.connect(limiter).connect(meter);
+    const peakGuard = audioContext.createWaveShaper();
+    peakGuard.curve = voiceCeilingCurve;
+    gain.connect(limiter).connect(peakGuard).connect(meter);
     meter.connect(audioContext.destination);
     analyser = meter;
     const { done, settle } = completion();
@@ -131,6 +143,7 @@ const kokoro: TTSEngine = {
       detach();
       gain.disconnect();
       limiter.disconnect();
+      peakGuard.disconnect();
       meter.disconnect();
       if (analyser === meter) analyser = undefined;
       signal.removeEventListener('abort', stop);
