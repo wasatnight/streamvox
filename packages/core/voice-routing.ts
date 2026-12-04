@@ -1,13 +1,26 @@
-import type { ChatMessage, Language, Voice } from '../types';
+import type { ChatMessage, Voice } from '../types';
 
 export const routeScopes = ['user', 'event', 'role', 'platform'] as const;
 export type VoiceScope = typeof routeScopes[number];
-export type VoiceRoute = { scope: VoiceScope; match: string; language: Language; voiceId: string };
+export type VoiceRoute = { scope: VoiceScope; match: string; language: string; voiceId: string };
 
-export const voiceKey = (voice: Voice) => voice.engine + '/' + voice.id;
+export const voiceKey = (voice: Voice) => voice.engine + '/' + voice.id + (voice.speaker ? '#' + voice.speaker : '');
+
+export function findVoice(voices: Voice[], key: string | undefined): Voice | undefined {
+  if (!key) return;
+  const exact = voices.find(voice => voiceKey(voice) === key);
+  if (exact || !key.startsWith('piper/')) return exact;
+  const [base, speakerText] = key.split('#');
+  const voice = voices.find(item => voiceKey(item) === base);
+  if (!voice || !speakerText) return;
+  const speaker = Number(speakerText);
+  if (voice.engine === 'piper' && Number.isInteger(speaker) && speaker >= 0 && speaker < (voice.speakerCount ?? 1)) {
+    return { ...voice, speaker };
+  }
+}
 export const normalizeMatch = (text: string) => text.normalize('NFKC').trim().toLowerCase();
 
-export function selectVoice(message: ChatMessage, voices: Voice[], routes: VoiceRoute[], fallback: string) {
+export function selectVoice(message: ChatMessage, voices: Voice[], routes: VoiceRoute[], fallback: string | undefined) {
   const candidates = voices.filter(voice => voice.installed && voice.language === message.language);
   const values: Record<VoiceScope, string[]> = {
     user: [normalizeMatch(message.user), normalizeMatch(message.login ?? message.user)], event: [message.metadata.event], role: message.roles, platform: [message.platform],
@@ -15,9 +28,9 @@ export function selectVoice(message: ChatMessage, voices: Voice[], routes: Voice
   for (const scope of routeScopes) {
     for (const route of routes) {
       if (route.scope !== scope || route.language !== message.language || !values[scope].includes(route.match)) continue;
-      const voice = candidates.find(candidate => voiceKey(candidate) === route.voiceId);
+      const voice = findVoice(candidates, route.voiceId);
       if (voice) return voice;
     }
   }
-  return candidates.find(voice => voiceKey(voice) === fallback) ?? candidates[0];
+  return findVoice(candidates, fallback) ?? candidates[0];
 }

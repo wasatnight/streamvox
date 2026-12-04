@@ -11,7 +11,7 @@ export type ChatMessage = {
   roles: Role[];
   text: string;
   date: number;
-  language: Language;
+  language: string;
   metadata: { event: 'chat' | 'highlight'; textWithoutEmotes?: string };
 };
 export interface ChatConnector {
@@ -19,14 +19,15 @@ export interface ChatConnector {
   stop(): void;
 }
 export type OutputRoute = 'desktop' | 'obs';
-export type EngineId = 'kokoro' | 'browser';
+export type EngineId = 'kokoro' | 'browser' | 'piper' | 'api-local' | 'azure';
 export type Voice = {
-  id: string; name: string; engine: EngineId; language: Language; locale: string;
+  id: string; name: string; engine: EngineId; language: string; locale: string;
   license: string | null; origin: string; installed: boolean; commercial: 'per-license' | 'unknown';
+  quality?: string; bytes?: number; speaker?: number; speakerCount?: number; speakers?: Record<number, string>;
 };
 export type Playback = {
   pause(): void; resume(): void; stop(): void; setVolume(value: number): void; done: Promise<void>;
 };
 export interface TTSEngine {
-  start(request: { text: string; voice: Voice; speed: number; volume: number; sink: string; output: OutputRoute; title: string; source: string }, signal: AbortSignal): Promise<Playback>;
+  start(request: { text: string; voice: Voice; speed: number; volume: number; sink: string; output: OutputRoute; title: string; source: string; sample?: boolean }, signal: AbortSignal): Promise<Playback>;
 }

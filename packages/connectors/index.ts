@@ -1,4 +1,4 @@
-import type { ChatConnector, ChatMessage, Language, Platform, Role } from '../types';
+import type { ChatConnector, ChatMessage, Platform, Role } from '../types';
 const examples = [
   { text: '¡Qué gusto verles en el directo!', user: 'LunaPixel', platform: 'twitch', language: 'es' },
   { text: 'The stream sounds great tonight.', user: 'PixelHarbor', platform: 'kick', language: 'en' },
@@ -7,7 +7,7 @@ const examples = [
   { text: 'Welcome in, everyone!', user: 'EchoLane', platform: 'twitch', language: 'en' },
 ] as const;
 
-export function simulate(text: string, user: string, platform: Platform, language: Language, role: Role = 'viewer', priority = false): ChatMessage {
+export function simulate(text: string, user: string, platform: Platform, language: string, role: Role = 'viewer', priority = false): ChatMessage {
   return {
     id: crypto.randomUUID(), source: 'simulator', text, user: user.trim() || 'Invitado',
     platform, language, roles: [role], channel: 'streamvox-demo', date: Date.now(),

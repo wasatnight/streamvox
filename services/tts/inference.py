@@ -1,4 +1,4 @@
-"""Adapter for the exact INT8 artifact pinned by StreamVox."""
+"""Adapter for the verified Kokoro graphs used by StreamVox."""
 import numpy as np
 from kokoro_onnx import Kokoro
 from kokoro_onnx.config import MAX_PHONEME_LENGTH, SAMPLE_RATE

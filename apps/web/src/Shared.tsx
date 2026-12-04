@@ -5,6 +5,7 @@ import { Waveform } from '../../../packages/ui/Brand';
 import { model } from '../../../packages/core/engines';
 import { errorText, useCopy } from './i18n';
 import { useStudio } from './store';
+import { voiceCatalog } from '../../../packages/core/voice-catalog';
 import { OutputLevel } from './OutputLevel';
 
 export function useLocalEngines() {
@@ -14,11 +15,27 @@ export function useLocalEngines() {
     window.speechSynthesis?.addEventListener('voiceschanged', get().refreshBrowser);
     let alive = true;
     let timer: ReturnType<typeof setTimeout>;
+    let catalogRevision = "";
     const check = async () => {
       const status = await model.status().catch(() => null);
       if (!alive) return;
       get().setModel(status);
-      timer = setTimeout(check, status?.downloading ? 500 : 2250);
+      if (status) {
+        const revision = JSON.stringify([status.installed, status.fast?.installed,
+          status.piperJob?.id, status.piperJob?.downloading, status.piperJob?.error]);
+        if (revision !== catalogRevision) {
+          const catalog = await voiceCatalog.list().catch(() => null);
+          if (!alive) return;
+          if (catalog) {
+            useStudio.setState({ catalog });
+            catalogRevision = revision;
+          }
+        }
+      } else if (catalogRevision) {
+        useStudio.setState({ catalog: null });
+        catalogRevision = '';
+      }
+      timer = setTimeout(check, status?.downloading || status?.fast?.downloading || status?.piperJob?.downloading ? 500 : 2250);
     };
     void check();
     const tick = setInterval(get().expire, 1000);
@@ -56,14 +73,14 @@ export function Player({ embedded = false }: { embedded?: boolean }) {
         <small aria-live="polite">{s.muted ? t('Silenciado', 'Muted') : labels[s.state]}{s.track?.voice && ' · ' + s.track.voice.name}</small></div>
     </div>
     <div className="transport">
-      <button className="icon" aria-label={t('Repetir', 'Repeat')} title={t('Repetir', 'Repeat')} disabled={(!s.track && !s.previous) || s.muted || s.state === 'loading'} onClick={s.repeat}><Repeat2 size={18} /></button>
+      <button className="icon" aria-label={t('Repetir', 'Repeat')} title={t('Repetir', 'Repeat')} disabled={(!s.track && !s.previous) || (s.track ?? s.previous)?.voice?.engine === 'azure' || s.muted || s.state === 'loading'} onClick={s.repeat}><Repeat2 size={18} /></button>
       <button className="icon play" aria-label={action} title={action} onClick={s.play} disabled={s.muted || s.state === 'loading' || (s.state === 'idle' && !s.queue.length)}>
         {s.state === 'playing' ? <CirclePause size={21} /> : <Play size={19} />}
       </button>
       <button className="icon" aria-label={s.state === 'loading' ? t('Cancelar generación', 'Cancel generation') : t('Saltar', 'Skip')}
         title={s.state === 'loading' ? t('Cancelar generación', 'Cancel generation') : t('Saltar', 'Skip')} disabled={s.state === 'idle'} onClick={s.skip}><SkipForward size={19} /></button>
     </div>
-    <div className="signal"><Waveform playing={s.state === 'playing' && s.engineId === 'kokoro'} />
+    <div className="signal"><Waveform playing={s.state === 'playing' && s.engineId !== 'browser'} />
       <small>{s.engineId === 'browser' ? t('Web Speech · sin señal PCM', 'Web Speech · no PCM signal') : s.output === 'obs' ? t('Señal en OBS', 'Signal in OBS') : t('Señal de audio', 'Audio signal')}</small>
     </div>
     <OutputLevel />

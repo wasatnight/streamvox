@@ -104,3 +104,41 @@ test('voice selection stays separate from audible sample preparation', async ({ 
     release();
   }
 });
+
+test('Piper takes the chosen voice from the library to the chat queue', async ({ page, request }) => {
+  const server = 'http://127.0.0.1:4783/v1';
+  const headers = { 'X-StreamVox': 'local' };
+  const status = await request.get(server + '/status', { headers }).catch(() => null);
+  test.skip(!status?.ok() || !(await status.json()).piperAvailable, 'Piper is optional');
+  const catalog = await (await request.get(server + '/voice-catalog', { headers })).json();
+  test.skip(!catalog.some((voice: { id: string; installed: boolean }) => voice.id === 'es_MX-ald-medium' && voice.installed),
+    'The Ald model is optional');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#studio/voices');
+  await page.getByRole('combobox', { name: 'Filtrar motor' }).selectOption('piper');
+  await page.getByRole('textbox', { name: 'Buscar una voz' }).fill('es-MX');
+  const ald = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Ald', exact: true }) });
+  const listen = ald.getByRole('button', { name: 'Escuchar Ald' });
+  await expect(listen).toBeEnabled();
+  const preview = page.waitForResponse(res => res.url() === server + '/speech' && res.request().method() === 'POST');
+  await listen.click();
+  expect((await preview).headers()['content-type']).toBe('audio/wav');
+  await expect(ald.getByRole('status')).toHaveText('Reproduciendo muestra');
+  await ald.getByRole('button', { name: 'Detener muestra · Ald' }).click();
+  await ald.getByRole('button', { name: 'Usar voz' }).click();
+  await expect(ald.getByRole('button', { name: 'Predeterminada · ES' })).toBeVisible();
+
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+  expect(violations.map(issue => [issue.id, issue.nodes.map(node => node.target)])).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+  await page.getByRole('link', { name: 'Panel de control' }).click();
+  await page.getByRole('checkbox', { name: 'Reproducción automática' }).check();
+  await page.getByRole('textbox', { name: 'Mensaje de chat' }).fill('Hola, gracias por estar aquí.');
+  const chat = page.waitForResponse(res => res.url() === server + '/speech' && res.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Enviar mensaje' }).click();
+  const response = await chat;
+  expect(response.request().postDataJSON()).toMatchObject({ engine: 'piper', voice: 'es_MX-ald-medium', sample: false });
+  expect(response.headers()['content-type']).toBe('audio/wav');
+});

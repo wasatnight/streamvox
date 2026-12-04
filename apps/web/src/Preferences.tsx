@@ -74,7 +74,7 @@ export function Settings() {
         <label>{t('Caducidad en segundos', 'Expiry in seconds')} · {s.expiry}<input type="range" min="10" max="180" value={s.expiry} onChange={event => s.prefs({ expiry: Number(event.target.value) })} /></label>
         <label className="checkbox"><input type="checkbox" checked={s.priority} onChange={event => s.prefs({ priority: event.target.checked })} />{t('Dar prioridad a eventos destacados', 'Prioritize highlighted events')}</label>
         <label className="checkbox"><input type="checkbox" checked={s.compact} onChange={event => s.prefs({ compact: event.target.checked })} />{t('Modo compacto', 'Compact mode')}</label>
-        {canSetDevice && <><label>{t('Salida de Kokoro', 'Kokoro output')}<select value={s.sink} onChange={event => s.prefs({ sink: event.target.value })}>
+        {canSetDevice && <><label>{t('Dispositivo de salida de voz', 'Voice output device')}<select value={s.sink} onChange={event => s.prefs({ sink: event.target.value })}>
           <option value="">{t('Predeterminada del sistema', 'System default')}</option>
           {s.sink && !devices.some(device => device.deviceId === s.sink) && <option value={s.sink}>{t('Salida guardada', 'Saved output')}</option>}
           {devices.map(device => <option key={device.deviceId} value={device.deviceId}>{device.label || t('Salida de audio', 'Audio output')}</option>)}</select></label>

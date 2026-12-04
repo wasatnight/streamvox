@@ -269,6 +269,15 @@ legend { color: var(--muted); padding-inline: .3rem; }
 .voice-actions { display: flex; align-items: center; justify-content: flex-end; gap: .25rem; flex-wrap: wrap; }
 .voice-sample-status { flex-basis: 100%; text-align: end; color: var(--lavender); }
 .library-notice { margin-block: .6rem; }
+.voice-engine-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.voice-api-panel { margin-block: .8rem; padding: .85rem 1rem; }
+.voice-api-panel summary { font-weight: 650; }
+.voice-api-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; margin-top: .9rem; }
+.voice-api-columns h3, .voice-api-columns p { margin-bottom: .5rem; }
+.voice-api-fields { display: grid; gap: .55rem; margin-bottom: .75rem; }
+.voice-api-fields label, .voice-speaker { display: grid; gap: .3rem; }
+.voice-speaker { margin-block: .5rem; max-width: 17rem; }
+.voice-actions progress { width: min(9rem, 100%); }
 .prefs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
 .editor-panel, .rows-panel { padding: 1.15rem; }
 .editor-panel { display: grid; gap: .82rem; align-content: start; }

@@ -2,7 +2,7 @@
 
 **DEL CHAT A LA VOZ.** Tu comunidad nunca había sonado así.
 
-Estudio local de voz para streamers. Lee el chat de Twitch y el simulador, aplica las reglas de moderación y reproduce la voz mediante Kokoro o Web Speech. Usa el escritorio o la fuente de navegador de OBS como salida. La interfaz Violeta Líquida está disponible en español e inglés.
+Estudio local de voz para streamers. Lee el chat de Twitch y el simulador, aplica las reglas de moderación y reproduce la voz con Kokoro, Piper, Web Speech o una API de voz local compatible. Usa el escritorio o la fuente de navegador de OBS como salida. Azure Speech está disponible para muestras manuales. La interfaz Violeta Líquida está disponible en español e inglés.
 
 [Read the English README](README.en.md) · [Arquitectura](ARCHITECTURE.md) · [Hoja de ruta](ROADMAP.md) · [Instalación](docs/INSTALL.md)
 
@@ -31,7 +31,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe services/tts/streamvox.py
 ```
 
-Si el entorno virtual ya existe, ejecuta solo la última línea. El servicio escucha en `127.0.0.1:4783`. Instala o elimina los pesos desde la biblioteca. Activa el audio con un clic inicial en los controles de la aplicación.
+Si el entorno virtual ya existe, ejecuta solo la última línea. El servicio escucha en `127.0.0.1:4783`. Instala o elimina los pesos desde la biblioteca. Activa el audio con un clic inicial en los controles de la aplicación. Consulta cómo [instalar Piper y conectar las APIs de voz](docs/INSTALL.md).
 
 [Configura Twitch y OBS](docs/PLATFORMS.md) desde Integraciones. Kick, TikTok LIVE y Voice Lab están en la hoja de ruta. La ejecución de escritorio de Tauri requiere Rust, MSVC y WebView2, y la distribución de Windows pertenece a la Fase 6.
 

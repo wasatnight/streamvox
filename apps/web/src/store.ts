@@ -5,28 +5,29 @@ import { defaultRules, enqueue, fresh, Moderator } from '../../../packages/core/
 import type { QueueItem, Reason, Rules } from '../../../packages/core/moderation';
 import { browserVoices, engines, kokoroVoices, unlockAudio } from '../../../packages/core/engines';
 import type { ModelStatus } from '../../../packages/core/engines';
-import { selectVoice, voiceKey } from '../../../packages/core/voice-routing';
+import { findVoice, selectVoice, voiceKey } from '../../../packages/core/voice-routing';
 import type { VoiceRoute } from '../../../packages/core/voice-routing';
 import { overlayPlayback } from '../../../packages/core/obs';
+import { canUseInChat, supportsObs, voiceCatalog } from '../../../packages/core/voice-catalog';
 import type { ObsStatus } from '../../../packages/core/obs';
 import type { TwitchConnection } from '../../../packages/connectors/twitch';
 import { audioMeter } from '../../../packages/core/engines';
 import type { ChatMessage, EngineId, Language, OutputRoute, Playback, Voice } from '../../../packages/types';
 
 type HistoryItem = { message: ChatMessage; reason?: Reason; speech?: string };
-type Profile = { name: string; rules: Rules; voiceIds: Record<Language, string>; routes: VoiceRoute[]; speed: number; volume: number };
+type Profile = { name: string; rules: Rules; voiceIds: Record<string, string>; routes: VoiceRoute[]; speed: number; volume: number };
 type Preferences = {
-  language: Language; rules: Rules; favorites: string[]; voiceIds: Record<Language, string>;
+  language: Language; rules: Rules; favorites: string[]; voiceIds: Record<string, string>;
   speed: number; volume: number; limit: number; expiry: number; priority: boolean; compact: boolean;
   profiles: Profile[]; sink: string; routes: VoiceRoute[]; output: OutputRoute; obsVolume: number;
-  twitchClientId: string; twitchChannel: string; twitchLanguage: Language;
+  twitchClientId: string; twitchChannel: string; twitchLanguage: string;
 };
-type Track = { text: string; title: string; language: Language; voice?: Voice; source?: string };
+type Track = { text: string; title: string; language: string; voice?: Voice; source?: string; sample?: boolean };
 type Status = 'idle' | 'loading' | 'playing' | 'paused';
 type Store = Preferences & {
   chat: HistoryItem[]; queue: QueueItem[]; auto: boolean; simulating: boolean; muted: boolean;
   state: Status; track: Track | null; previous: Track | null; engineId: EngineId | null;
-  browser: Voice[]; modelStatus: ModelStatus | null; error: string; latency: number | null;
+  browser: Voice[]; catalog: Voice[] | null; modelStatus: ModelStatus | null; error: string; latency: number | null;
   twitch: Omit<TwitchConnection, 'events' | 'epoch' | 'cursor'> | null;
   obs: Pick<ObsStatus, 'enabled' | 'attached'> | null;
   prefs: (partial: Partial<Preferences>) => void; receive: (message: ChatMessage) => void;
@@ -52,11 +53,13 @@ export const useStudio = create<Store>()(persist((set, get) => {
   async function start(track: Track, queuedItem?: QueueItem) {
     const state = get();
     if (state.muted || active) return;
-    const available = [
-      ...kokoroVoices(Boolean(state.modelStatus?.installed)), ...state.browser,
-    ].filter(voice => voice.installed && voice.language === track.language && (state.output === 'desktop' || voice.engine === 'kokoro'));
-    const voice = track.voice ?? available.find(item => keyFor(item) === state.voiceIds[track.language]) ?? available[0];
-    if (!voice?.installed || (state.output === 'obs' && voice.engine !== 'kokoro')) {
+    const available = currentVoices(state).filter(voice => voice.installed && canUseInChat(voice) &&
+      voice.language === track.language && (state.output === 'desktop' || supportsObs(voice)));
+    const voice = track.voice ?? findVoice(available, state.voiceIds[track.language]) ?? available[0];
+    if (voice?.engine === 'azure' && (!track.sample || state.output !== 'desktop')) {
+      set({ error: 'azure_samples_only' }); return;
+    }
+    if (!voice?.installed || (state.output === 'obs' && !supportsObs(voice))) {
       set({ error: state.output === 'obs' ? 'obs_kokoro' : 'no_voice', auto: false }); return;
     }
     const session: Session = { abort: new AbortController(), output: state.output };
@@ -66,10 +69,10 @@ export const useStudio = create<Store>()(persist((set, get) => {
     try {
       session.playback = await engines[voice.engine].start({
         text: track.text, voice, speed: state.speed, volume: state.output === 'obs' ? state.obsVolume : state.volume,
-        sink: state.sink, output: state.output, title: track.title, source: track.source ?? '',
+        sink: state.sink, output: state.output, title: track.title, source: track.source ?? '', sample: track.sample,
       }, session.abort.signal);
       if (active !== session) { session.playback.stop(); return; }
-      if (state.output === 'desktop' && get().obs?.attached) {
+      if (state.output === 'desktop' && voice.engine !== 'azure' && get().obs?.attached) {
         const samples = new Float32Array(256);
         session.mirror = overlayPlayback({
           id: crypto.randomUUID(), route: 'desktop', title: track.title, source: track.source ?? '', text: track.text, gain: 0,
@@ -80,7 +83,7 @@ export const useStudio = create<Store>()(persist((set, get) => {
           return Array.from(samples.filter((_, index) => index % 8 === 0));
         });
       }
-      set({ state: 'playing', latency: voice.engine === 'kokoro' ? Math.round(performance.now() - started) : null });
+      set({ state: 'playing', latency: voice.engine !== 'browser' ? Math.round(performance.now() - started) : null });
       await session.playback.done;
       if (active !== session) return;
       set({ previous: track });
@@ -103,8 +106,9 @@ export const useStudio = create<Store>()(persist((set, get) => {
     get().expire();
     const [item, ...queue] = get().queue;
     if (!item) return;
-    const { modelStatus, browser, routes, voiceIds, output } = get();
-    const voices = [...kokoroVoices(Boolean(modelStatus?.installed)), ...(output === 'desktop' ? browser : [])];
+    const state = get();
+    const { routes, voiceIds, output } = state;
+    const voices = currentVoices(state).filter(voice => canUseInChat(voice) && (output === 'desktop' || supportsObs(voice)));
     const voice = selectVoice(item.message, voices, routes, voiceIds[item.message.language]);
     if (!voice) {
       set({ error: output === 'obs' ? 'obs_kokoro' : 'no_voice', auto: false });
@@ -119,7 +123,7 @@ export const useStudio = create<Store>()(persist((set, get) => {
     speed: 1, volume: 0.85, limit: 20, expiry: 45, priority: true, compact: false, profiles: [], sink: '', routes: [], output: 'desktop', obsVolume: 0.85,
     twitchClientId: '', twitchChannel: '', twitchLanguage: 'es', twitch: null, obs: null,
     chat: [], queue: [], auto: false, simulating: false, muted: false,
-    state: 'idle', track: null, previous: null, engineId: null, browser: [], modelStatus: null, error: '', latency: null,
+    state: 'idle', track: null, previous: null, engineId: null, browser: [], catalog: null, modelStatus: null, error: '', latency: null,
     prefs(partial) {
       set(partial);
       if (active?.output === 'desktop' && partial.volume !== undefined) active.playback?.setVolume(partial.volume);
@@ -164,7 +168,7 @@ export const useStudio = create<Store>()(persist((set, get) => {
     skip() { stop(); if (get().auto) next(); },
     repeat() {
       const track = get().track ?? get().previous;
-      if (track && get().state !== 'loading' && !get().muted) { stop(); void start(track); }
+      if (track && track.voice?.engine !== 'azure' && get().state !== 'loading' && !get().muted) { stop(); void start(track); }
     },
     preview(track) {
       if (get().muted) { set({ error: 'muted' }); return; }
@@ -204,3 +208,17 @@ export const useStudio = create<Store>()(persist((set, get) => {
 }));
 
 export const keyFor = voiceKey;
+
+export function currentVoices(state: Pick<Store, 'catalog' | 'browser' | 'modelStatus'>) {
+  return [...(state.catalog ?? kokoroVoices(Boolean(state.modelStatus?.installed))), ...state.browser];
+}
+
+export function chatLanguages(state: Pick<Store, 'catalog' | 'browser' | 'modelStatus'>, selected: string) {
+  return [...new Set(['es', 'en', selected, ...currentVoices(state)
+    .filter(voice => voice.installed && canUseInChat(voice)).map(voice => voice.language)])];
+}
+
+export async function refreshVoiceCatalog() {
+  const catalog = await voiceCatalog.list();
+  useStudio.setState({ catalog });
+}

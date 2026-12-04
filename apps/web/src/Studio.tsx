@@ -7,9 +7,10 @@ import {
 import { Brand, LiquidArt } from '../../../packages/ui/Brand';
 import { platforms, roles } from '../../../packages/core/moderation';
 import { simulate } from '../../../packages/connectors';
-import type { Language, Platform, Role } from '../../../packages/types';
-import { platformName, reasonText, useCopy } from './i18n';
-import { useStudio } from './store';
+import type { Platform, Role } from '../../../packages/types';
+import { canUseInChat } from '../../../packages/core/voice-catalog';
+import { displayLanguage, platformName, reasonText, useCopy } from './i18n';
+import { chatLanguages, currentVoices, useStudio } from './store';
 import { Locale, PageTitle, Player } from './Shared';
 import { Library, VoiceStudio } from './Voices';
 import { Moderation, Settings } from './Preferences';
@@ -31,7 +32,9 @@ export function Studio({ section }: { section: Section }) {
     if (link.right > panel.right) list.scrollLeft += link.right - panel.right + 5;
     if (link.left < panel.left) list.scrollLeft -= panel.left - link.left + 5;
   }, [section]);
-  const { compact, prefs, modelStatus, browser } = useStudio();
+  const s = useStudio();
+  const { compact, prefs } = s;
+  const hasVoice = currentVoices(s).some(voice => voice.installed && canUseInChat(voice));
   const nav = [
     { id: 'dashboard', name: t('Panel de control', 'Dashboard'), icon: LayoutDashboard },
     { id: 'voices', name: t('Biblioteca de voces', 'Voice library'), icon: Headphones },
@@ -51,7 +54,7 @@ export function Studio({ section }: { section: Section }) {
       <nav ref={navRef} aria-label={t('Estudio', 'Studio')}>
         {nav.map(({ id, name, icon: Icon }) => <a href={route(id)} key={id} aria-current={section === id ? 'page' : undefined}><Icon size={19} /><span>{name}</span></a>)}
       </nav>
-      <div className="sidebar-footer"><span className="side-status"><Activity size={15} />{modelStatus?.installed || browser.length ? t('Voz disponible', 'Voice available') : t('Configurar voz', 'Set up voice')}</span>
+      <div className="sidebar-footer"><span className="side-status"><Activity size={15} />{hasVoice ? t('Voz disponible', 'Voice available') : t('Configurar voz', 'Set up voice')}</span>
         <a href="#" className="back"><ArrowLeft size={15} />{t('Portada', 'Home')}</a></div>
     </aside>
     <div className="studio-body">
@@ -68,7 +71,7 @@ function Dashboard() {
   const t = useCopy();
   const s = useStudio();
   const blocked = s.chat.filter(item => item.reason).length;
-  const available = (s.modelStatus?.installed ? 6 : 0) + s.browser.length;
+  const available = currentVoices(s).filter(voice => voice.installed && canUseInChat(voice)).length;
   return <>
     <section className="studio-hero">
       <LiquidArt paused />
@@ -86,8 +89,9 @@ function Dashboard() {
 
 function Chat() {
   const t = useCopy();
-  const { chat, receive, simulate: cycle, simulating, language } = useStudio();
-  const [form, update] = useState({ text: '', user: '', platform: 'twitch' as Platform, language: '' as Language | '', role: 'viewer' as Role, priority: false });
+  const s = useStudio();
+  const { chat, receive, simulate: cycle, simulating, language } = s;
+  const [form, update] = useState({ text: '', user: '', platform: 'twitch' as Platform, language: '', role: 'viewer' as Role, priority: false });
   const roleNames = { viewer: t('Espectador', 'Viewer'), subscriber: t('Suscriptor', 'Subscriber'), mod: t('Moderador', 'Moderator') };
   const send = (event: FormEvent) => {
     event.preventDefault();
@@ -115,8 +119,9 @@ function Chat() {
           <label>{t('Usuario', 'User')}<input value={form.user} maxLength={32} placeholder={t('Invitado', 'Guest')} onChange={event => update({ ...form, user: event.target.value })} /></label>
           <label>{t('Fuente simulada', 'Simulated source')}<select value={form.platform} onChange={event => update({ ...form, platform: event.target.value as Platform })}>
             {platforms.map(platform => <option value={platform} key={platform}>{platformName[platform]}</option>)}</select></label>
-          <label>{t('Idioma del mensaje', 'Message language')}<select value={form.language || language} onChange={event => update({ ...form, language: event.target.value as Language })}>
-            <option value="es">Español</option><option value="en">English</option></select></label>
+          <label>{t('Idioma del mensaje', 'Message language')}<select value={form.language || language} onChange={event => update({ ...form, language: event.target.value })}>
+            {chatLanguages(s, form.language || language).map(code => <option key={code} value={code}>{displayLanguage(code, language)}</option>)}
+          </select></label>
           <label>{t('Rol', 'Role')}<select value={form.role} onChange={event => update({ ...form, role: event.target.value as Role })}>{roles.map(role => <option value={role} key={role}>{roleNames[role]}</option>)}</select></label>
           <label className="checkbox"><input type="checkbox" checked={form.priority} onChange={event => update({ ...form, priority: event.target.checked })} />{t('Evento destacado', 'Highlighted event')}</label>
         </div>
@@ -150,9 +155,10 @@ function Integrations() {
     <ObsPanel />
     <section className="panel rows-panel"><h2>{t('Estado local', 'Local status')}</h2>
       <dl className="data-list">
-        <div><dt>Kokoro</dt><dd>{modelStatus?.installed ? t('Modelo instalado', 'Model installed') : modelStatus ? t('Servicio activo · modelo pendiente', 'Service online · model pending') : t('Servicio sin iniciar', 'Service offline')}</dd></div>
-        <div><dt>Web Speech</dt><dd>{browser.length} {t('voces locales ES/EN', 'local ES/EN voices')}</dd></div>
-        <div><dt>{t('Preparación hasta reproducción', 'Preparation to playback')}</dt><dd>{latency === null ? t('Sin medición de Kokoro', 'No Kokoro measurement') : latency + ' ms'}</dd></div>
+        <div><dt>Kokoro</dt><dd>{modelStatus?.installed ? (modelStatus.fast?.installed ? 'FP32' : 'INT8') : modelStatus ? t('Servicio activo · modelo pendiente', 'Service online · model pending') : t('Servicio sin iniciar', 'Service offline')}</dd></div>
+        <div><dt>Piper</dt><dd>{modelStatus?.piperAvailable ? t('Motor disponible', 'Engine available') : t('Motor sin instalar', 'Engine unavailable')}</dd></div>
+        <div><dt>Web Speech</dt><dd>{browser.length} {t('voces locales', 'local voices')}</dd></div>
+        <div><dt>{t('Preparación hasta reproducción', 'Preparation to playback')}</dt><dd>{latency === null ? t('Sin medición', 'No measurement') : latency + ' ms'}</dd></div>
       </dl>
     </section>
     <section className="panel rows-panel"><h2>{t('Hoja de ruta', 'Roadmap')}</h2>

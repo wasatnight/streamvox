@@ -15,20 +15,26 @@ export function kokoroVoices(installed: boolean): Voice[] {
 }
 
 function localVoices() {
-  return window.speechSynthesis?.getVoices().filter(voice => voice.localService && /^(es|en)(-|$)/i.test(voice.lang)) ?? [];
+  return window.speechSynthesis?.getVoices().filter(voice => voice.localService && /^[a-z]{2,8}(?:-|$)/i.test(voice.lang)) ?? [];
 }
 export function browserVoices(): Voice[] {
   return localVoices().map(voice => ({
-    id: voice.voiceURI, name: voice.name, language: voice.lang.toLowerCase().startsWith('en') ? 'en' : 'es',
+    id: voice.voiceURI, name: voice.name, language: voice.lang.toLowerCase().split('-')[0],
     locale: voice.lang, installed: true, engine: 'browser', license: null, origin: 'Web Speech API', commercial: 'unknown',
   }));
 }
 
-export type ModelStatus = { installed: boolean; downloading: boolean; received: number; total: number; error: string | null };
+export type ModelDownload = { downloading: boolean; received: number; total: number; error: string | null };
+export type ModelStatus = ModelDownload & {
+  installed: boolean; fast?: ModelDownload & { installed: boolean };
+  piperAvailable?: boolean; piperJob?: ModelDownload & { id: string };
+  azureConfigured?: boolean;
+};
 export const model = {
   async status(): Promise<ModelStatus> { return (await request('/status')).json(); },
   async install() { await request('/model', { method: 'POST' }); },
   async remove() { await request('/model', { method: 'DELETE' }); },
+  async installFast() { await request('/model/fast', { method: 'POST' }); },
 };
 
 let context: AudioContext | undefined;
@@ -92,12 +98,12 @@ const voiceCeilingCurve = Float32Array.from({ length: 4097 }, (_, index) => {
   return Math.sign(sample) * (threshold + range * Math.tanh((magnitude - threshold) / range));
 });
 
-const kokoro: TTSEngine = {
-  async start({ text, voice, speed, volume, sink, output, title, source }, signal) {
+const localSpeech: TTSEngine = {
+  async start({ text, voice, speed, volume, sink, output, title, source, sample }, signal) {
     const clip = output === 'obs' ? crypto.randomUUID() : undefined;
     if (!clip) unlockAudio();
     const response = await request('/speech' + (clip ? '?clip=' + clip : ''), {
-      method: 'POST', body: JSON.stringify({ text, voice: voice.id, speed }),
+      method: 'POST', body: JSON.stringify({ text, voice: voice.id, speed, engine: voice.engine, sample: Boolean(sample), speaker: voice.speaker ?? 0 }),
       headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
     });
     signal.throwIfAborted();
@@ -172,4 +178,4 @@ const kokoro: TTSEngine = {
     };
   },
 };
-export const engines: Record<EngineId, TTSEngine> = { browser, kokoro };
+export const engines: Record<EngineId, TTSEngine> = { browser, kokoro: localSpeech, piper: localSpeech, 'api-local': localSpeech, azure: localSpeech };

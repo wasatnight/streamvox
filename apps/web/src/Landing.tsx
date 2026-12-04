@@ -67,7 +67,7 @@ export function Landing() {
             <small>Kokoro · {voice.locale} · {voice.installed ? t('Instalada', 'Installed') : t('Modelo opcional', 'Optional model')}</small></div>
           {voice.installed ? s.track?.voice?.id === voice.id && s.track?.title === voice.name ?
             <button className="icon" aria-label={t('Detener muestra ', 'Stop sample ') + voice.name} title={s.state === 'loading' ? t('Sintetizando…', 'Synthesizing…') : t('Detener muestra', 'Stop sample')} onClick={s.skip}><Square size={17} /></button> :
-            <button className="icon" disabled={s.state !== 'idle'} aria-label={t('Escuchar ', 'Listen to ') + voice.name} onClick={() => s.preview({ title: voice.name, text: sample(voice.language), language: voice.language, voice })}><Play size={17} /></button>
+            <button className="icon" disabled={s.state !== 'idle'} aria-label={t('Escuchar ', 'Listen to ') + voice.name} onClick={() => s.preview({ title: voice.name, text: sample(voice.language), language: voice.language, voice, sample: true })}><Play size={17} /></button>
             : <a className="text-link" href="#studio/voices">{t('Configurar', 'Set up')}</a>}
         </div>)}
       </section>

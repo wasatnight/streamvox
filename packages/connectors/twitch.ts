@@ -1,4 +1,4 @@
-import type { ChatMessage, Language } from '../types';
+import type { ChatMessage } from '../types';
 import { localRequest, postLocal } from '../core/local-api';
 
 export type TwitchConnection = {
@@ -11,7 +11,7 @@ export const twitch = {
     const query = cursor ? '?' + new URLSearchParams({ after: String(cursor.after), epoch: cursor.epoch }) : '';
     return (await localRequest('/twitch/status' + query)).json();
   },
-  authorize: (payload: { clientId: string; channel: string; language: Language }) =>
+  authorize: (payload: { clientId: string; channel: string; language: string }) =>
     postLocal<{ url: string }>('/twitch/authorize', payload),
   async disconnect() { await localRequest('/twitch/session', { method: 'DELETE' }); },
 };

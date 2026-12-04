@@ -1,9 +1,11 @@
-"""Local-only Kokoro synthesis and verified model management."""
+"""StreamVox local voice service and manual cloud previews."""
+from collections import OrderedDict
 from contextlib import contextmanager
 import hashlib
 import io
 import os
 from pathlib import Path
+from typing import Literal
 import sqlite3
 import threading
 import urllib.request
@@ -16,6 +18,9 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 import obs
 import twitch
+from piper_models import PiperModels, available as piper_available
+from voice_apis import LocalVoice, VoiceApis
+from voice_catalog import SAMPLE_TEXTS, VOICES, kokoro_voices
 
 DATA = Path(os.getenv("STREAMVOX_DATA", Path(__file__).resolve().parents[2] / ".runtime" / "data"))
 BASE = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/"
@@ -23,7 +28,11 @@ FILES = {
     "kokoro-v1.0.int8.onnx": (114119327, "ae315a79b623f244700e4afb9246c46a26066782e049ba174bf3ba433970ee9c"),
     "voices-v1.0.bin": (28214398, "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d"),
 }
-VOICES = {"ef_dora": "es", "em_alex": "es", "em_santa": "es", "am_michael": "en-us", "af_bella": "en-us", "bf_emma": "en-gb"}
+FAST_MODEL = "kokoro-v1.0.onnx"
+FAST_SIZE = 325505369
+FAST_DIGEST = "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a"
+piper = PiperModels(DATA / "piper")
+voice_apis = VoiceApis(DATA / "tts-apis.json")
 TOTAL = sum(size for size, _ in FILES.values())
 ORIGINS = {"http://127.0.0.1:5173", "http://localhost:5173", "http://tauri.localhost", "https://tauri.localhost", "tauri://localhost"}
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -35,6 +44,11 @@ lock = threading.Lock()
 job = {"downloading": False, "received": 0, "error": None}
 engine = None
 verified_signature = None
+fast_check = None
+fast_job = {"downloading": False, "received": 0, "total": FAST_SIZE, "error": None}
+fast_download = threading.Lock()
+sample_cache = OrderedDict()
+sample_lock = threading.Lock()
 
 
 @app.middleware("http")
@@ -126,7 +140,10 @@ def installed():
 
 @app.get("/v1/status")
 def status():
-    return {"installed": installed(), "total": TOTAL, **job}
+    return {"installed": installed(), "total": TOTAL, **job,
+            "fast": {**fast_job, "installed": fast_signature() is not None},
+            "piperAvailable": piper_available(), "piperJob": piper.job,
+            "azureConfigured": voice_apis.azure_settings() is not None}
 
 
 @app.post("/v1/model", status_code=202)
@@ -144,35 +161,138 @@ def remove():
     if not lock.acquire(blocking=False):
         raise HTTPException(409, "busy")
     try:
+        if fast_download.locked():
+            raise HTTPException(409, "busy")
         engine = verified_signature = None
+        (DATA / FAST_MODEL).unlink(missing_ok=True)
         with registry() as db:
             db.execute("DELETE FROM models")
         for name in FILES:
             (DATA / name).unlink(missing_ok=True)
         job.update(received=0, error=None)
+        fast_job.update(received=0, error=None)
     finally:
         lock.release()
 
 
-class Synthesis(BaseModel):
-    text: str = Field(min_length=1, max_length=500)
-    voice: str
-    speed: float = Field(ge=0.5, le=2)
+@app.get("/v1/voice-catalog")
+def catalog():
+    return kokoro_voices(installed()) + piper.catalog() + voice_apis.catalog()
 
 
-@app.post("/v1/speech")
-def synthesize(payload: Synthesis, clip: UUID | None = None):
-    global engine, verified_signature
-    if payload.voice not in VOICES or not payload.text.strip():
-        raise HTTPException(422, "invalid_voice_or_text")
-    if clip and not obs.bridge.studio_status()["attached"]:
-        raise HTTPException(409, "obs_unavailable")
+@app.post("/v1/voice-models/piper/{voice}", status_code=202)
+def install_piper(voice: str):
+    return piper.install(voice)
+
+
+@app.delete("/v1/voice-models/piper/{voice}", status_code=204)
+def remove_piper(voice: str):
+    piper.remove(voice)
+
+
+@app.post("/v1/voice-apis/local")
+def save_local_api(config: LocalVoice):
+    return voice_apis.save_local(config)
+
+
+@app.delete("/v1/voice-apis/local/{voice}", status_code=204)
+def remove_local_api(voice: str):
+    voice_apis.remove_local(voice)
+
+
+@app.post("/v1/voice-apis/azure/catalog")
+def load_azure_catalog():
+    return voice_apis.load_azure()
+
+
+def fetch_fast_model():
+    file = DATA / FAST_MODEL
+    part = file.with_suffix(".part")
+    try:
+        DATA.mkdir(parents=True, exist_ok=True)
+        digest = hashlib.sha256()
+        with urllib.request.urlopen(BASE + FAST_MODEL, timeout=30) as remote, part.open("wb") as output:
+            while block := remote.read(256 * 1024):
+                fast_job["received"] += len(block)
+                if fast_job["received"] > FAST_SIZE:
+                    raise ValueError("size")
+                digest.update(block)
+                output.write(block)
+        if fast_job["received"] != FAST_SIZE or digest.hexdigest() != FAST_DIGEST:
+            raise ValueError("integrity")
+        part.replace(file)
+    except Exception as error:
+        fast_job["error"] = "integrity_failed" if isinstance(error, ValueError) else "download_failed"
+    finally:
+        try:
+            part.unlink(missing_ok=True)
+        finally:
+            fast_job["downloading"] = False
+            fast_download.release()
+
+
+@app.post("/v1/model/fast", status_code=202)
+def download_fast():
     if not lock.acquire(blocking=False):
         raise HTTPException(409, "busy")
     try:
         if not installed():
             raise HTTPException(409, "model_missing")
-        signature = signatures()
+        if selected_kokoro_model()[1] is not None:
+            return {"started": False}
+        if not fast_download.acquire(blocking=False):
+            raise HTTPException(409, "busy")
+        fast_job.update(downloading=True, received=0, error=None)
+        threading.Thread(target=fetch_fast_model, daemon=True).start()
+    finally:
+        lock.release()
+    return {"started": True}
+
+
+def fast_signature():
+    try:
+        stat = (DATA / FAST_MODEL).stat()
+        return (stat.st_size, stat.st_mtime_ns) if stat.st_size == FAST_SIZE else None
+    except FileNotFoundError:
+        return None
+
+
+def selected_kokoro_model():
+    global fast_check
+    file = DATA / FAST_MODEL
+    signature = fast_signature()
+    if signature is not None:
+        if fast_check is None or signature != fast_check[0]:
+            try:
+                with file.open("rb") as source:
+                    fast_check = (signature, hashlib.file_digest(source, "sha256").hexdigest() == FAST_DIGEST)
+            except FileNotFoundError:
+                return DATA / next(iter(FILES)), None
+        if fast_check[1]:
+            return file, signature
+    return DATA / next(iter(FILES)), None
+
+
+class Synthesis(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+    voice: str = Field(max_length=120)
+    speed: float = Field(ge=0.5, le=2)
+    engine: Literal["kokoro", "piper", "api-local", "azure"] = "kokoro"
+    sample: bool = False
+    speaker: int = Field(default=0, ge=0, le=10000)
+
+
+def kokoro_wave(payload):
+    global engine, verified_signature
+    if payload.voice not in VOICES:
+        raise HTTPException(422, "invalid_voice_or_text")
+    if not lock.acquire(blocking=False):
+        raise HTTPException(409, "busy")
+    try:
+        if not installed():
+            raise HTTPException(409, "model_missing")
+        model_path, fast_signature = selected_kokoro_model()
+        signature = (signatures(), fast_signature)
         if signature != verified_signature:
             for name, (_, expected) in FILES.items():
                 with (DATA / name).open("rb") as file:
@@ -187,9 +307,10 @@ def synthesize(payload: Synthesis, clip: UUID | None = None):
             options = ort.SessionOptions()
             options.intra_op_num_threads = max(1, min(4, (os.cpu_count() or 2) // 2))
             options.inter_op_num_threads = 1
-            session = ort.InferenceSession(str(DATA / next(iter(FILES))), sess_options=options, providers=["CPUExecutionProvider"])
+            options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+            session = ort.InferenceSession(str(model_path), sess_options=options, providers=["CPUExecutionProvider"])
             engine = StreamVoxKokoro.from_session(session, str(DATA / "voices-v1.0.bin"))
-        audio, rate = engine.create(payload.text, voice=payload.voice, speed=payload.speed, lang=VOICES[payload.voice])
+        audio, rate = engine.create(payload.text, voice=payload.voice, speed=payload.speed, lang=VOICES[payload.voice][2])
         if len(audio) == 0:
             raise HTTPException(422, "no_audio")
         pcm = (audio.clip(-1, 1) * 32767).astype("<i2")
@@ -197,17 +318,55 @@ def synthesize(payload: Synthesis, clip: UUID | None = None):
         with wave.open(output, "wb") as wav:
             wav.setparams((1, 2, rate, 0, "NONE", "not compressed"))
             wav.writeframes(pcm.tobytes())
-        wav_bytes = output.getvalue()
+        return output.getvalue()
+    finally:
+        lock.release()
+
+
+@app.post("/v1/speech")
+def synthesize(payload: Synthesis, clip: UUID | None = None):
+    if not payload.text.strip() or (payload.engine == "kokoro" and payload.voice not in VOICES):
+        raise HTTPException(422, "invalid_voice_or_text")
+    if payload.engine == "azure" and (clip or not payload.sample or payload.text not in SAMPLE_TEXTS):
+        raise HTTPException(403, "azure_samples_only")
+    if clip and not obs.bridge.studio_status()["attached"]:
+        raise HTTPException(409, "obs_unavailable")
+    cacheable = payload.sample and payload.text in SAMPLE_TEXTS and payload.engine in {"kokoro", "piper"}
+    if payload.engine == "piper" and not piper.installed(payload.voice):
+        raise HTTPException(409, "model_missing")
+    if payload.engine == "kokoro" and not installed():
+        raise HTTPException(409, "model_missing")
+    cache_key = (payload.engine, payload.voice, payload.speaker, payload.text, payload.speed)
+    try:
+        if payload.engine == "kokoro" and cacheable:
+            cache_key += (selected_kokoro_model()[1], signatures())
+        with sample_lock:
+            wav_bytes = sample_cache.get(cache_key) if cacheable else None
+            if wav_bytes:
+                sample_cache.move_to_end(cache_key)
+        if not wav_bytes:
+            if payload.engine == "kokoro":
+                wav_bytes = kokoro_wave(payload)
+            elif payload.engine == "piper":
+                wav_bytes = piper.synthesize(payload.voice, payload.text, payload.speed, payload.speaker)
+            elif payload.engine == "api-local":
+                wav_bytes = voice_apis.synthesize_local(payload.voice, payload.text, payload.speed)
+            else:
+                wav_bytes = voice_apis.preview_azure(payload.voice, payload.text, payload.speed)
+            if cacheable and len(wav_bytes) <= 1024 * 1024:
+                with sample_lock:
+                    sample_cache[cache_key] = wav_bytes
+                    if len(sample_cache) > 48:
+                        sample_cache.popitem(last=False)
         if clip:
             obs.bridge.stage(clip, wav_bytes)
             return Response(status_code=204)
         return Response(wav_bytes, media_type="audio/wav")
     except HTTPException:
         raise
-    except Exception as exc:
-        raise HTTPException(503, "synthesis_failed") from exc
-    finally:
-        lock.release()
+    except Exception as error:
+        raise HTTPException(503, "synthesis_failed") from error
+
 
 
 if __name__ == "__main__":

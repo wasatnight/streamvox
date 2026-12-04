@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { ArrowUpRight, AudioLines, ClipboardCopy, Radio, RefreshCw, Twitch } from 'lucide-react';
 import { twitch } from '../../../packages/connectors/twitch';
 import { obs } from '../../../packages/core/obs';
-import type { Language } from '../../../packages/types';
-import { errorText, useCopy } from './i18n';
-import { useStudio } from './store';
+import { supportsObs } from '../../../packages/core/voice-catalog';
+import { displayLanguage, errorText, useCopy } from './i18n';
+import { chatLanguages, currentVoices, useStudio } from './store';
 
 export function TwitchPanel() {
   const t = useCopy();
-  const { twitch: connection, twitchClientId, twitchChannel, twitchLanguage, prefs } = useStudio();
+  const s = useStudio();
+  const { twitch: connection, twitchClientId, twitchChannel, twitchLanguage, prefs } = s;
   const [authorizing, setAuthorizing] = useState(false);
   const [authURL, setAuthURL] = useState('');
   const [error, setError] = useState('');
@@ -44,8 +45,8 @@ export function TwitchPanel() {
           placeholder={t('Tu propio canal', 'Your own channel')}
           onChange={event => prefs({ twitchChannel: event.target.value })} disabled={linked || waiting} /></label>
       <label>{t('Idioma del chat', 'Chat language')}
-        <select value={twitchLanguage} onChange={event => prefs({ twitchLanguage: event.target.value as Language })} disabled={linked || waiting}>
-          <option value="es">Español</option><option value="en">English</option>
+        <select value={twitchLanguage} onChange={event => prefs({ twitchLanguage: event.target.value })} disabled={linked || waiting}>
+          {chatLanguages(s, twitchLanguage).map(code => <option key={code} value={code}>{displayLanguage(code, s.language)}</option>)}
         </select></label>
       <div className="live-actions">
         {linked || waiting ?
@@ -71,7 +72,9 @@ export function TwitchPanel() {
 
 export function ObsPanel() {
   const t = useCopy();
-  const { obs: connection, output, prefs, state, modelStatus } = useStudio();
+  const s = useStudio();
+  const { obs: connection, output, prefs, state } = s;
+  const hasVoice = currentVoices(s).some(voice => voice.installed && supportsObs(voice));
   const [link, setLink] = useState('');
   const [audioOnly, setAudioOnly] = useState(false);
   const [message, setMessage] = useState('');
@@ -93,9 +96,9 @@ export function ObsPanel() {
         <legend>{t('Salida de audio de StreamVox', 'StreamVox audio output')}</legend>
         <label className="checkbox"><input type="radio" name="audio-route" checked={output === 'desktop'} onChange={() => prefs({ output: 'desktop' })} />
           <span>{t('Escritorio', 'Desktop')}<small>{t('El sistema reproduce la voz. OBS muestra el mensaje.', 'System audio plays the voice. OBS shows the message.')}</small></span></label>
-        <label className="checkbox"><input type="radio" name="audio-route" checked={output === 'obs'} disabled={!modelStatus?.installed || !connection?.attached}
+        <label className="checkbox"><input type="radio" name="audio-route" checked={output === 'obs'} disabled={!hasVoice || !connection?.attached}
           onChange={() => prefs({ output: 'obs' })} />
-          <span>OBS<small>{t('Kokoro envía la voz a la fuente de navegador.', 'Kokoro sends the voice to the browser source.')}</small></span></label>
+          <span>OBS<small>{t('El motor local envía la voz a la fuente de navegador.', 'The local engine sends the voice to the browser source.')}</small></span></label>
       </fieldset>
       <div className="obs-link">
         <div className="live-actions">

@@ -71,7 +71,7 @@ def message_from_notification(frame, channel_id, language):
 class Configuration(BaseModel):
     clientId: str = Field(pattern=r"^[a-zA-Z0-9]{20,64}$")
     channel: str = Field(default="", pattern=r"^[A-Za-z0-9_]{0,25}$")
-    language: str = Field(default="es", pattern=r"^(es|en)$")
+    language: str = Field(default="es", pattern=r"^[a-z]{2,8}$")
 
 
 class Session:
