@@ -1,8 +1,27 @@
-# Plataformas
+# Plataformas y salidas
 
-La Fase 1 usa una fuente local llamada Simulador. Twitch, Kick y TikTok LIVE se pueden elegir como etiquetas de una muestra para comprobar filtros por plataforma. Las entradas de esta fase son sintéticas. La sección Integraciones muestra el estado del motor local y las fases previstas.
+## Conectar Twitch
 
-- Twitch · Fase 2. [Chat y EventSub](https://dev.twitch.tv/docs/chat/).
-- OBS · Fase 2. La fuente de navegador, su autorización y la ruta de audio se implementarán junto a la primera conexión real.
+1. Abre [Twitch Developers](https://dev.twitch.tv/console/apps) y registra una aplicación de tipo **Público**. Registra exactamente `http://localhost:4783/v1/twitch/callback` como URL de redirección.
+2. En StreamVox, abre **Integraciones → Twitch**, pega el **ID de cliente** y selecciona el idioma de lectura. Puedes dejar el canal vacío para usar el de la cuenta que vas a autorizar.
+3. Pulsa **Preparar conexión** y luego **Autorizar en Twitch**. Completa el permiso y vuelve al estudio. El estado pasa a **Conectado** después de registrar la suscripción EventSub.
+4. Envía un mensaje desde tu canal y confirma que aparece en el estudio. Para comprobar la moderación, envía otro que coincida con una regla y revisa el motivo mostrado. Selecciona **Reproducir cola** o activa la reproducción automática.
+
+La aplicación solicita `user:read:chat` mediante OAuth con PKCE y escucha `channel.chat.message` a través de EventSub. El servicio conserva las credenciales solo durante su ejecución. Si reinicias el servicio, vuelve a autorizar la cuenta. [OAuth](https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/) · [EventSub WebSocket](https://dev.twitch.tv/docs/eventsub/handling-websocket-events/)
+
+## Reproducir o mostrar la voz en OBS
+
+1. Abre **Integraciones → OBS** y pulsa **Crear URL de fuente**. Copia la URL privada completa, incluido el fragmento.
+2. En OBS, agrega una **Fuente de navegador** y pega la URL. Para el recuadro puedes usar 840 × 260 como punto de partida.
+3. Selecciona la salida en StreamVox con el reproductor detenido.
+   - **Escritorio** reproduce la voz en la salida de tu sistema. La fuente de OBS recibe la presentación, y OBS puede captar el audio a través de su captura de escritorio.
+   - **OBS** entrega el audio a la fuente de navegador. Activa **Controlar audio mediante OBS** para usar su mezclador. Si capturas el audio del escritorio también, deja la monitorización de esta fuente desactivada para evitar un retorno por el escritorio.
+4. En la barra del reproductor, mueve el nivel de salida y observa el medidor. El control guarda un ajuste distinto para Escritorio y OBS. Con Kokoro puedes amplificar hasta +12 dB antes del limitador. El medidor muestra el pico digital en dBFS. Con Web Speech se aplica la atenuación a la siguiente locución y el motor no entrega una señal para medir.
+5. Si OBS bloquea el primer audio, abre **Interactuar** en la fuente, pulsa **Activar audio** y vuelve a reproducir el mensaje.
+
+Puedes generar una URL de **Solo audio** que mantiene la señal y oculta el recuadro. La URL sirve para una fuente activa al mismo tiempo y se conserva al reiniciar el servicio. Si la compartiste, pulsa **Renovar URL** y reemplázala en OBS. La onda muestra la señal de la locución y el texto completo aparece mientras se reproduce. [Fuente de navegador de OBS](https://obsproject.com/kb/browser-source)
+
+## Próximas fases
+
 - Kick · Fase 3. [API oficial](https://github.com/KickEngineering/KickDevDocs).
-- TikTok LIVE · Fase 4. Investigación de vías oficiales y evaluación del proyecto externo [TikTokLive](https://github.com/isaackogan/TikTokLive). Condiciones y licencias pendientes de revisar antes de habilitar cualquier integración.
+- TikTok LIVE · Fase 4. Evaluación de vías oficiales y del proyecto [TikTokLive](https://github.com/isaackogan/TikTokLive).

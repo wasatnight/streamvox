@@ -44,8 +44,8 @@ export function Landing() {
         </button>}
       </section>
       <div className="platform-strip">
-        <span><Radio size={18} />{t('Integraciones en la hoja de ruta', 'Integrations on the roadmap')}</span>
-        <div>{['Twitch', 'Kick', 'TikTok LIVE'].map(name => <span key={name}>{name}</span>)}</div>
+        <span><Radio size={18} />{t('Twitch y OBS disponibles', 'Twitch and OBS available')}</span>
+        <div>{['Twitch', 'OBS'].map(name => <span key={name}>{name}</span>)}</div>
         <a href="#demo" className="icon" aria-label={t('Ir a la demostración', 'Go to demo')}><ArrowDown size={19} /></a>
       </div>
       <section className="landing-demo" id="demo">

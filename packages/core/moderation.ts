@@ -26,20 +26,21 @@ export class Moderator {
 
   apply(message: ChatMessage, rules: Rules, now = Date.now()): Decision {
     const raw = normalize(message.text);
-    const user = fold(message.user);
+    const user = fold(message.login ?? message.user);
+    const matchingUser = (list: string[]) => list.includes(user) || list.includes(fold(message.user));
     const allowed = entries(rules.allowedUsers);
     if (!raw) return { ok: false, reason: 'empty' };
-    if (entries(rules.bots).includes(user)) return { ok: false, reason: 'bot' };
-    if (entries(rules.muted).includes(user)) return { ok: false, reason: 'muted' };
-    if (entries(rules.deniedUsers).includes(user)) return { ok: false, reason: 'deny' };
-    if (allowed.length && !allowed.includes(user)) return { ok: false, reason: 'allow' };
+    if (matchingUser(entries(rules.bots))) return { ok: false, reason: 'bot' };
+    if (matchingUser(entries(rules.muted))) return { ok: false, reason: 'muted' };
+    if (matchingUser(entries(rules.deniedUsers))) return { ok: false, reason: 'deny' };
+    if (allowed.length && !matchingUser(allowed)) return { ok: false, reason: 'allow' };
     if (!rules.platforms.includes(message.platform)) return { ok: false, reason: 'platform' };
     if (!message.roles.some(role => rules.roles.includes(role))) return { ok: false, reason: 'role' };
     if (rules.commands && /^[!/]/u.test(raw)) return { ok: false, reason: 'command' };
     if (Array.from(raw).length > rules.maxLength) return { ok: false, reason: 'long' };
     if (rules.repeat && /(\S)\1{7}/iu.test(raw)) return { ok: false, reason: 'repeated' };
     if (entries(rules.words).some(word => fold(raw).includes(word))) return { ok: false, reason: 'words' };
-    let spoken = raw;
+    let spoken = rules.emoji && message.metadata.textWithoutEmotes !== undefined ? normalize(message.metadata.textWithoutEmotes) : raw;
     if (rules.url !== 'keep') {
       const replacement = rules.url === 'replace' ? (message.language === 'es' ? ' enlace ' : ' link ') : ' ';
       spoken = spoken.replace(/(?:https?:\/\/|www\.)[^\s<]+/giu, replacement);

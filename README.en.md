@@ -2,7 +2,7 @@
 
 **FROM CHAT TO VOICE.** Your community has never sounded like this.
 
-A local voice studio for streamers. Phase 1 runs a labeled chat simulator, applies moderation and reads queued messages aloud with Kokoro or local browser voices. The Liquid Violet interface is available in Spanish and English.
+A local voice studio for streamers. Get chat from Twitch or the labeled simulator, apply moderation, and read queued messages aloud with Kokoro or local browser voices. Route Kokoro to your desktop or the OBS Browser Source. The Liquid Violet interface is available in Spanish and English.
 
 [Spanish README](README.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Installation](docs/INSTALL.md)
 
@@ -25,6 +25,6 @@ py -3.12 -m venv .venv
 
 Install the optional Kokoro model in **Voice library**. Preview Dora in Spanish or Bella in English, then send a simulated message and select **Play queue**. Send `!discord` to see a moderation decision. Change the display language from the top bar.
 
-Twitch, Kick, TikTok LIVE, OBS, and Voice Lab are planned for later phases. The Tauri development host requires Rust, MSVC, and WebView2. The Windows installer is scheduled for Phase 6.
+[Set up Twitch and OBS](docs/PLATFORMS.md) in Integrations. Kick, TikTok LIVE, and Voice Lab are planned for later phases. The Tauri development host requires Rust, MSVC, and WebView2. The Windows installer is scheduled for Phase 6.
 
 Preferences stay on the device. Chat and audio stay in session memory. Code is licensed under [Apache-2.0](LICENSE). See the [third-party notices](THIRD_PARTY_NOTICES.md).

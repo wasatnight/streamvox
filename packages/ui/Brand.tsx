@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { audioMeter } from '../core/engines';
+import { remoteSignal } from '../core/obs';
 
 export function Brand() {
   return <span className="brand">
@@ -40,8 +41,9 @@ export function Waveform({ playing }: { playing: boolean }) {
       ctx.beginPath();
       const meter = playing && !motion.matches && audioMeter();
       if (meter) meter.getByteTimeDomainData(data);
+      const wave = playing && !motion.matches ? remoteSignal()?.wave : undefined;
       for (let i = 0; i < data.length; i++) {
-        const y = meter ? 18 + (data[i] - 128) / 128 * 17 : 18;
+        const y = meter ? 18 + (data[i] - 128) / 128 * 17 : wave?.length ? 18 + wave[Math.floor(i * wave.length / data.length)] * 17 : 18;
         if (i === 0) ctx.moveTo(0, y);
         else ctx.lineTo(i / (data.length - 1) * element.width, y);
       }

@@ -4,6 +4,7 @@ import { Landing } from './Landing';
 import { Studio, sections } from './Studio';
 import type { Section } from './Studio';
 import { useLocalEngines } from './Shared';
+import { useLiveServices } from './live-services';
 import { useStudio } from './store';
 import './styles.css';
 
@@ -11,6 +12,7 @@ function App() {
   const [hash, setHash] = useState(location.hash);
   const language = useStudio(state => state.language);
   useLocalEngines();
+  useLiveServices(hash.startsWith('#studio'));
   useEffect(() => {
     const change = () => setHash(location.hash);
     addEventListener('hashchange', change);

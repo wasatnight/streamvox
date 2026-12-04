@@ -7,21 +7,28 @@ import { browserVoices, engines, kokoroVoices, unlockAudio } from '../../../pack
 import type { ModelStatus } from '../../../packages/core/engines';
 import { selectVoice, voiceKey } from '../../../packages/core/voice-routing';
 import type { VoiceRoute } from '../../../packages/core/voice-routing';
-import type { ChatMessage, EngineId, Language, Playback, Voice } from '../../../packages/types';
+import { overlayPlayback } from '../../../packages/core/obs';
+import type { ObsStatus } from '../../../packages/core/obs';
+import type { TwitchConnection } from '../../../packages/connectors/twitch';
+import { audioMeter } from '../../../packages/core/engines';
+import type { ChatMessage, EngineId, Language, OutputRoute, Playback, Voice } from '../../../packages/types';
 
 type HistoryItem = { message: ChatMessage; reason?: Reason; speech?: string };
 type Profile = { name: string; rules: Rules; voiceIds: Record<Language, string>; routes: VoiceRoute[]; speed: number; volume: number };
 type Preferences = {
   language: Language; rules: Rules; favorites: string[]; voiceIds: Record<Language, string>;
   speed: number; volume: number; limit: number; expiry: number; priority: boolean; compact: boolean;
-  profiles: Profile[]; sink: string; routes: VoiceRoute[];
+  profiles: Profile[]; sink: string; routes: VoiceRoute[]; output: OutputRoute; obsVolume: number;
+  twitchClientId: string; twitchChannel: string; twitchLanguage: Language;
 };
-type Track = { text: string; title: string; language: Language; voice?: Voice };
+type Track = { text: string; title: string; language: Language; voice?: Voice; source?: string };
 type Status = 'idle' | 'loading' | 'playing' | 'paused';
 type Store = Preferences & {
   chat: HistoryItem[]; queue: QueueItem[]; auto: boolean; simulating: boolean; muted: boolean;
   state: Status; track: Track | null; previous: Track | null; engineId: EngineId | null;
   browser: Voice[]; modelStatus: ModelStatus | null; error: string; latency: number | null;
+  twitch: Omit<TwitchConnection, 'events' | 'epoch' | 'cursor'> | null;
+  obs: Pick<ObsStatus, 'enabled' | 'attached'> | null;
   prefs: (partial: Partial<Preferences>) => void; receive: (message: ChatMessage) => void;
   remove: (id: string) => void; clear: () => void; expire: () => void; setAuto: (active: boolean) => void;
   simulate: () => void; setMuted: () => void; play: () => void; skip: () => void; repeat: () => void;
@@ -30,7 +37,7 @@ type Store = Preferences & {
 };
 const moderator = new Moderator();
 const simulator = new Simulator();
-type Session = { abort: AbortController; playback?: Playback };
+type Session = { abort: AbortController; output: OutputRoute; playback?: Playback; mirror?: Playback };
 let active: Session | undefined;
 
 export const useStudio = create<Store>()(persist((set, get) => {
@@ -47,18 +54,32 @@ export const useStudio = create<Store>()(persist((set, get) => {
     if (state.muted || active) return;
     const available = [
       ...kokoroVoices(Boolean(state.modelStatus?.installed)), ...state.browser,
-    ].filter(voice => voice.installed && voice.language === track.language);
+    ].filter(voice => voice.installed && voice.language === track.language && (state.output === 'desktop' || voice.engine === 'kokoro'));
     const voice = track.voice ?? available.find(item => keyFor(item) === state.voiceIds[track.language]) ?? available[0];
-    if (!voice?.installed) { set({ error: 'no_voice', auto: false }); return; }
-    const session: Session = { abort: new AbortController() };
+    if (!voice?.installed || (state.output === 'obs' && voice.engine !== 'kokoro')) {
+      set({ error: state.output === 'obs' ? 'obs_kokoro' : 'no_voice', auto: false }); return;
+    }
+    const session: Session = { abort: new AbortController(), output: state.output };
     active = session;
     set({ state: 'loading', track: { ...track, voice }, error: '', engineId: voice.engine });
     const started = performance.now();
     try {
       session.playback = await engines[voice.engine].start({
-        text: track.text, voice, speed: state.speed, volume: state.volume, sink: state.sink,
+        text: track.text, voice, speed: state.speed, volume: state.output === 'obs' ? state.obsVolume : state.volume,
+        sink: state.sink, output: state.output, title: track.title, source: track.source ?? '',
       }, session.abort.signal);
       if (active !== session) { session.playback.stop(); return; }
+      if (state.output === 'desktop' && get().obs?.attached) {
+        const samples = new Float32Array(256);
+        session.mirror = overlayPlayback({
+          id: crypto.randomUUID(), route: 'desktop', title: track.title, source: track.source ?? '', text: track.text, gain: 0,
+        }, session.abort.signal, () => {
+          const meter = audioMeter();
+          if (!meter) return [];
+          meter.getFloatTimeDomainData(samples);
+          return Array.from(samples.filter((_, index) => index % 8 === 0));
+        });
+      }
       set({ state: 'playing', latency: voice.engine === 'kokoro' ? Math.round(performance.now() - started) : null });
       await session.playback.done;
       if (active !== session) return;
@@ -82,25 +103,27 @@ export const useStudio = create<Store>()(persist((set, get) => {
     get().expire();
     const [item, ...queue] = get().queue;
     if (!item) return;
-    const { modelStatus, browser, routes, voiceIds } = get();
-    const voices = [...kokoroVoices(Boolean(modelStatus?.installed)), ...browser];
+    const { modelStatus, browser, routes, voiceIds, output } = get();
+    const voices = [...kokoroVoices(Boolean(modelStatus?.installed)), ...(output === 'desktop' ? browser : [])];
     const voice = selectVoice(item.message, voices, routes, voiceIds[item.message.language]);
     if (!voice) {
-      set({ error: 'no_voice', auto: false });
+      set({ error: output === 'obs' ? 'obs_kokoro' : 'no_voice', auto: false });
       return;
     }
     set({ queue });
-    void start({ text: item.text, title: item.message.user, language: item.message.language, voice }, item);
+    void start({ text: item.text, title: item.message.user, language: item.message.language, voice, source: item.message.source === 'twitch' ? 'Twitch' : get().language === 'es' ? 'Simulador' : 'Simulator' }, item);
   }
 
   return {
     language: 'es', rules: defaultRules, favorites: [], voiceIds: { es: '', en: '' },
-    speed: 1, volume: 0.85, limit: 20, expiry: 45, priority: true, compact: false, profiles: [], sink: '', routes: [],
+    speed: 1, volume: 0.85, limit: 20, expiry: 45, priority: true, compact: false, profiles: [], sink: '', routes: [], output: 'desktop', obsVolume: 0.85,
+    twitchClientId: '', twitchChannel: '', twitchLanguage: 'es', twitch: null, obs: null,
     chat: [], queue: [], auto: false, simulating: false, muted: false,
     state: 'idle', track: null, previous: null, engineId: null, browser: [], modelStatus: null, error: '', latency: null,
     prefs(partial) {
       set(partial);
-      if (partial.volume !== undefined) active?.playback?.setVolume(partial.volume);
+      if (active?.output === 'desktop' && partial.volume !== undefined) active.playback?.setVolume(partial.volume);
+      if (active?.output === 'obs' && partial.obsVolume !== undefined) active.playback?.setVolume(partial.obsVolume);
     },
     receive(message) {
       const state = get();
@@ -134,8 +157,8 @@ export const useStudio = create<Store>()(persist((set, get) => {
     },
     play() {
       const state = get().state;
-      if (state === 'playing') { active?.playback?.pause(); set({ state: 'paused' }); }
-      else if (state === 'paused') { active?.playback?.resume(); set({ state: 'playing' }); }
+      if (state === 'playing') { active?.playback?.pause(); active?.mirror?.pause(); set({ state: 'paused' }); }
+      else if (state === 'paused') { active?.playback?.resume(); active?.mirror?.resume(); set({ state: 'playing' }); }
       else if (state === 'idle') next();
     },
     skip() { stop(); if (get().auto) next(); },
@@ -171,8 +194,8 @@ export const useStudio = create<Store>()(persist((set, get) => {
   };
 }, {
   name: 'streamvox-prefs-v1', version: 1,
-  partialize: ({ language, rules, favorites, voiceIds, speed, volume, limit, expiry, priority, compact, profiles, sink, routes }) => ({
-    language, rules, favorites, voiceIds, speed, volume, limit, expiry, priority, compact, profiles, sink, routes,
+  partialize: ({ language, rules, favorites, voiceIds, speed, volume, limit, expiry, priority, compact, profiles, sink, routes, output, obsVolume, twitchClientId, twitchChannel, twitchLanguage }) => ({
+    language, rules, favorites, voiceIds, speed, volume, limit, expiry, priority, compact, profiles, sink, routes, output, obsVolume, twitchClientId, twitchChannel, twitchLanguage,
   }),
   merge: (saved, current) => {
     const data = saved as Partial<Preferences> | undefined;

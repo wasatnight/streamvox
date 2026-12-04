@@ -51,6 +51,11 @@ test('Kokoro real audio from queue, pause and skip', async ({ page, request }) =
   await page.getByRole('button', { name: 'Reproducir cola' }).click();
   expect((await response).headers()['content-type']).toBe('audio/wav');
   await expect(page.getByRole('button', { name: 'Pausar', exact: true })).toBeVisible();
+  const meter = page.getByRole('meter', { name: 'Pico de señal de voz' });
+  const readPeak = () => meter.evaluate(node => (node as HTMLMeterElement).value);
+  await expect.poll(readPeak).toBeGreaterThan(0);
+  await page.getByRole('slider', { name: 'Nivel de salida de voz' }).press('Home');
+  await expect.poll(readPeak).toBe(0);
   await page.getByRole('button', { name: 'Pausar', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Reanudar', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Saltar', exact: true }).click();

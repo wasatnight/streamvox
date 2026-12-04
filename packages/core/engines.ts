@@ -1,6 +1,7 @@
 import type { EngineId, Playback, TTSEngine, Voice } from '../types';
 
-const endpoint = 'http://127.0.0.1:4783/v1';
+import { localRequest as request } from './local-api';
+import { overlayPlayback } from './obs';
 const origin = 'https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md';
 const catalog = [
   ['ef_dora', 'Dora', 'es', 'es'], ['em_alex', 'Alex', 'es', 'es'], ['em_santa', 'Santa', 'es', 'es'],
@@ -24,17 +25,6 @@ export function browserVoices(): Voice[] {
 }
 
 export type ModelStatus = { installed: boolean; downloading: boolean; received: number; total: number; error: string | null };
-async function request(path: string, init?: RequestInit) {
-  const response = await fetch(endpoint + path, {
-    ...init, signal: init?.signal ?? AbortSignal.timeout(3000), credentials: 'omit',
-    headers: { ...init?.headers, 'X-StreamVox': 'local' },
-  });
-  if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
-    throw Error(typeof body.detail === 'string' ? body.detail : 'request_failed');
-  }
-  return response;
-}
 export const model = {
   async status(): Promise<ModelStatus> { return (await request('/status')).json(); },
   async install() { await request('/model', { method: 'POST' }); },
@@ -60,7 +50,7 @@ const browser: TTSEngine = {
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.voice = native;
     utterance.lang = native.lang;
-    utterance.volume = volume;
+    utterance.volume = Math.min(1, volume);
     utterance.rate = speed;
     let ended = false;
     let cleanup = () => {};
@@ -93,12 +83,15 @@ export function unlockAudio() {
 }
 
 const kokoro: TTSEngine = {
-  async start({ text, voice, speed, volume, sink }, signal) {
-    unlockAudio();
-    const response = await request('/speech', {
+  async start({ text, voice, speed, volume, sink, output, title, source }, signal) {
+    const clip = output === 'obs' ? crypto.randomUUID() : undefined;
+    if (!clip) unlockAudio();
+    const response = await request('/speech' + (clip ? '?clip=' + clip : ''), {
       method: 'POST', body: JSON.stringify({ text, voice: voice.id, speed }),
       headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
     });
+    signal.throwIfAborted();
+    if (clip) return overlayPlayback({ id: clip, route: 'obs', title, text, source, gain: volume }, signal);
     const wav = await response.arrayBuffer();
     signal.throwIfAborted();
     const audioContext = context! as AudioContext & { setSinkId?(deviceId: string): Promise<void> };
@@ -111,7 +104,13 @@ const kokoro: TTSEngine = {
     meter.fftSize = 256;
     const gain = audioContext.createGain();
     gain.gain.value = volume;
-    gain.connect(meter);
+    const limiter = audioContext.createDynamicsCompressor();
+    limiter.threshold.value = -3;
+    limiter.knee.value = 4;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.1;
+    gain.connect(limiter).connect(meter);
     meter.connect(audioContext.destination);
     analyser = meter;
     const { done, settle } = completion();
@@ -131,6 +130,7 @@ const kokoro: TTSEngine = {
       closed = true;
       detach();
       gain.disconnect();
+      limiter.disconnect();
       meter.disconnect();
       if (analyser === meter) analyser = undefined;
       signal.removeEventListener('abort', stop);
@@ -155,7 +155,7 @@ const kokoro: TTSEngine = {
         elapsed += audioContext.currentTime - started;
         detach();
       },
-      setVolume: value => { gain.gain.value = value; },
+      setVolume: value => { gain.gain.setTargetAtTime(value, audioContext.currentTime, 0.015); },
     };
   },
 };

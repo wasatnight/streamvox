@@ -17,3 +17,10 @@ Edge enumeró dos voces locales ES-MX en este equipo. La prueba directa observó
 ## Escritorio
 
 La CLI Tauri detectó la configuración y WebView2. Rust, Cargo y las herramientas MSVC no están instalados en este entorno, por lo que el host de escritorio queda pendiente de compilación y prueba. El instalador corresponde a la Fase 6.
+
+## Fase 2 · Twitch y OBS
+
+- El flujo interactivo en Edge preparó un enlace OAuth con PKCE, rechazó un estado inválido, recuperó la autorización pendiente al recargar y permitió cancelarla. Pytest comprobó el contrato de EventSub, la transferencia entre sockets y la deduplicación. Falta la prueba de autorización y recepción con un canal real.
+- OBS Studio 33.0.3 portátil recibió una locución generada por Kokoro y registró señal en su mezclador. Se verificaron el recuadro y la retirada de la locución desde el servicio. Esta prueba se ejecutó en una escena local de la copia portátil.
+- En Edge se comprobaron la salida exclusiva a la fuente de OBS, la devolución de señal real, el silencio de emergencia y los niveles guardados de forma independiente para Escritorio y OBS. Se comprobó que bajar el control al mínimo durante una locución real lleva la señal a cero en ambos destinos.
+- El panel de integraciones se revisó a 390 y 1440 píxeles. Las comprobaciones automáticas de accesibilidad no registraron infracciones ni desbordamiento horizontal en esas vistas.

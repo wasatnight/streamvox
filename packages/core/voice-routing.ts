@@ -10,7 +10,7 @@ export const normalizeMatch = (text: string) => text.normalize('NFKC').trim().to
 export function selectVoice(message: ChatMessage, voices: Voice[], routes: VoiceRoute[], fallback: string) {
   const candidates = voices.filter(voice => voice.installed && voice.language === message.language);
   const values: Record<VoiceScope, string[]> = {
-    user: [normalizeMatch(message.user)], event: [message.metadata.event], role: message.roles, platform: [message.platform],
+    user: [normalizeMatch(message.user), normalizeMatch(message.login ?? message.user)], event: [message.metadata.event], role: message.roles, platform: [message.platform],
   };
   for (const scope of routeScopes) {
     for (const route of routes) {

@@ -8,11 +8,14 @@ import sqlite3
 import threading
 import urllib.request
 import wave
+from uuid import UUID
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
+import obs
+import twitch
 
 DATA = Path(os.getenv("STREAMVOX_DATA", Path(__file__).resolve().parents[2] / ".runtime" / "data"))
 BASE = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/"
@@ -24,6 +27,9 @@ VOICES = {"ef_dora": "es", "em_alex": "es", "em_santa": "es", "am_michael": "en-
 TOTAL = sum(size for size, _ in FILES.values())
 ORIGINS = {"http://127.0.0.1:5173", "http://localhost:5173", "http://tauri.localhost", "https://tauri.localhost", "tauri://localhost"}
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+obs.bridge.configure_storage(DATA / "obs-link")
+app.include_router(obs.router)
+app.include_router(twitch.router)
 app.add_middleware(CORSMiddleware, allow_origins=list(ORIGINS), allow_methods=["GET", "POST", "DELETE"], allow_headers=["Content-Type", "X-StreamVox"])
 lock = threading.Lock()
 job = {"downloading": False, "received": 0, "error": None}
@@ -33,10 +39,20 @@ verified_signature = None
 
 @app.middleware("http")
 async def local_boundary(request: Request, call_next):
-    if request.headers.get("host") != "127.0.0.1:4783" or request.headers.get("origin", "") not in ORIGINS | {""}:
+    host = request.headers.get("host")
+    origin = request.headers.get("origin", "")
+    callback = request.method == "GET" and request.url.path == "/v1/twitch/callback"
+    source = request.url.path in {"/obs", "/obs.js", "/obs.css", "/obs/receiver"} or request.url.path.startswith("/obs/audio/")
+    if host != "127.0.0.1:4783" and not (callback and host == "localhost:4783"):
         return JSONResponse({"detail": "local_only"}, 403)
-    if request.method != "OPTIONS" and request.headers.get("x-streamvox") != "local":
-        return JSONResponse({"detail": "client_required"}, 403)
+    if source:
+        if origin not in {"", "http://127.0.0.1:4783"}:
+            return JSONResponse({"detail": "local_only"}, 403)
+    elif not callback:
+        if origin not in ORIGINS | {""}:
+            return JSONResponse({"detail": "local_only"}, 403)
+        if request.method != "OPTIONS" and request.headers.get("x-streamvox") != "local":
+            return JSONResponse({"detail": "client_required"}, 403)
     if request.method == "POST":
         length = request.headers.get("content-length", "0")
         if request.headers.get("transfer-encoding") or not length.isdecimal() or int(length) > 8192:
@@ -145,10 +161,12 @@ class Synthesis(BaseModel):
 
 
 @app.post("/v1/speech")
-def synthesize(payload: Synthesis):
+def synthesize(payload: Synthesis, clip: UUID | None = None):
     global engine, verified_signature
     if payload.voice not in VOICES or not payload.text.strip():
         raise HTTPException(422, "invalid_voice_or_text")
+    if clip and not obs.bridge.studio_status()["attached"]:
+        raise HTTPException(409, "obs_unavailable")
     if not lock.acquire(blocking=False):
         raise HTTPException(409, "busy")
     try:
@@ -179,7 +197,11 @@ def synthesize(payload: Synthesis):
         with wave.open(output, "wb") as wav:
             wav.setparams((1, 2, rate, 0, "NONE", "not compressed"))
             wav.writeframes(pcm.tobytes())
-        return Response(output.getvalue(), media_type="audio/wav")
+        wav_bytes = output.getvalue()
+        if clip:
+            obs.bridge.stage(clip, wav_bytes)
+            return Response(status_code=204)
+        return Response(wav_bytes, media_type="audio/wav")
     except HTTPException:
         raise
     except Exception as exc:

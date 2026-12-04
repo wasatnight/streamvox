@@ -1,0 +1,31 @@
+import { useEffect } from 'react';
+import { twitch } from '../../../packages/connectors/twitch';
+import { obs } from '../../../packages/core/obs';
+import { useStudio } from './store';
+
+export function useLiveServices(enabled: boolean) {
+  useEffect(() => {
+    if (!enabled) return;
+    let mounted = true;
+    let cursor: { after: number; epoch: string } | undefined;
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      const [twitchResult, obsResult] = await Promise.allSettled([twitch.status(cursor), obs.status()]);
+      if (!mounted) return;
+      const current = useStudio.getState();
+      const connection = twitchResult.status === 'fulfilled' ? twitchResult.value : null;
+      const next = connection && { state: connection.state, account: connection.account, channel: connection.channel, error: connection.error, authorizationUrl: connection.authorizationUrl };
+      const currentObs = obsResult.status === 'fulfilled' ? { enabled: obsResult.value.enabled, attached: obsResult.value.attached } : null;
+      if (JSON.stringify(current.twitch) !== JSON.stringify(next) || JSON.stringify(current.obs) !== JSON.stringify(currentObs)) {
+        useStudio.setState({ twitch: next, obs: currentObs });
+      }
+      if (connection) {
+        cursor = { after: connection.cursor, epoch: connection.epoch };
+        for (const message of connection.events) current.receive(message);
+      }
+      timer = setTimeout(poll, connection?.state === 'connected' ? 480 : 1250);
+    };
+    void poll();
+    return () => { mounted = false; clearTimeout(timer); };
+  }, [enabled]);
+}

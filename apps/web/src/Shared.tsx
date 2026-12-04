@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
-import { ArrowUpRight, AudioLines, CirclePause, Globe2, Play, Repeat2, SkipForward, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowUpRight, AudioLines, CirclePause, Globe2, Play, Repeat2, SkipForward, VolumeX, X } from 'lucide-react';
 import { Waveform } from '../../../packages/ui/Brand';
 import { model } from '../../../packages/core/engines';
 import { errorText, useCopy } from './i18n';
 import { useStudio } from './store';
+import { OutputLevel } from './OutputLevel';
 
 export function useLocalEngines() {
   useEffect(() => {
@@ -63,9 +64,9 @@ export function Player({ embedded = false }: { embedded?: boolean }) {
         title={s.state === 'loading' ? t('Cancelar generación', 'Cancel generation') : t('Saltar', 'Skip')} disabled={s.state === 'idle'} onClick={s.skip}><SkipForward size={19} /></button>
     </div>
     <div className="signal"><Waveform playing={s.state === 'playing' && s.engineId === 'kokoro'} />
-      <small>{s.engineId === 'browser' ? t('Web Speech · sin señal PCM', 'Web Speech · no PCM signal') : t('Señal de audio', 'Audio signal')}</small>
+      <small>{s.engineId === 'browser' ? t('Web Speech · sin señal PCM', 'Web Speech · no PCM signal') : s.output === 'obs' ? t('Señal en OBS', 'Signal in OBS') : t('Señal de audio', 'Audio signal')}</small>
     </div>
-    <div className="volume"><Volume2 size={17} /><input aria-label={s.engineId === 'browser' ? t('Volumen de la siguiente locución', 'Next utterance volume') : t('Volumen', 'Volume')} title={s.engineId === 'browser' ? t('Afecta a la siguiente locución Web Speech', 'Applies to the next Web Speech utterance') : undefined} type="range" min="0" max="1" step=".01" value={s.volume} onChange={event => s.prefs({ volume: Number(event.target.value) })} /></div>
+    <OutputLevel />
     <button className={'icon mute ' + (s.muted ? 'selected' : '')} title={t('Silencio de emergencia', 'Emergency mute')} aria-label={t('Silencio de emergencia', 'Emergency mute')} aria-pressed={s.muted} onClick={s.setMuted}><VolumeX size={19} /></button>
   </div>;
 }

@@ -2,7 +2,7 @@
 
 **DEL CHAT A LA VOZ.** Tu comunidad nunca había sonado así.
 
-Estudio local de voz para streamers. La Fase 1 permite simular chat, moderarlo y convertir sus mensajes en voz mediante Kokoro o las voces locales del navegador. La interfaz Violeta Líquida está disponible en español e inglés.
+Estudio local de voz para streamers. Lee el chat de Twitch y el simulador, aplica las reglas de moderación y reproduce la voz mediante Kokoro o Web Speech. Usa el escritorio o la fuente de navegador de OBS como salida. La interfaz Violeta Líquida está disponible en español e inglés.
 
 [Read the English README](README.en.md) · [Arquitectura](ARCHITECTURE.md) · [Hoja de ruta](ROADMAP.md) · [Instalación](docs/INSTALL.md)
 
@@ -33,6 +33,6 @@ py -3.12 -m venv .venv
 
 Si el entorno virtual ya existe, ejecuta solo la última línea. El servicio escucha en `127.0.0.1:4783`. Instala o elimina los pesos desde la biblioteca. Activa el audio con un clic inicial en los controles de la aplicación.
 
-Twitch, Kick, TikTok LIVE, OBS y Voice Lab están en la hoja de ruta. La ejecución de escritorio de Tauri requiere Rust, MSVC y WebView2, y la distribución de Windows pertenece a la Fase 6.
+[Configura Twitch y OBS](docs/PLATFORMS.md) desde Integraciones. Kick, TikTok LIVE y Voice Lab están en la hoja de ruta. La ejecución de escritorio de Tauri requiere Rust, MSVC y WebView2, y la distribución de Windows pertenece a la Fase 6.
 
 El código propio se ofrece bajo [Apache-2.0](LICENSE). Consulta [créditos y licencias](THIRD_PARTY_NOTICES.md) para componentes y modelos.

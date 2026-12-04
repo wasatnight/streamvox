@@ -11,9 +11,10 @@
 
 ## Fase 2 · Twitch y OBS
 
-- [ ] Validar OAuth, permisos mínimos, renovación y EventSub channel.chat.message.
-- [ ] Verificar reconexión, deduplicación y revocación.
-- [ ] Validar Browser Source autenticada y evitar reproducción duplicada.
+- [x] Implementar OAuth con PKCE, el permiso de lectura y EventSub channel.chat.message.
+- [ ] Confirmar autorización y mensajes de un canal de Twitch con una cuenta y aplicación registradas.
+- [x] Cubrir reconexión y deduplicación con pruebas locales del contrato de EventSub.
+- [x] Verificar la fuente autenticada en OBS, la salida exclusiva y el nivel de voz por destino.
 
 ## Fase 3 · Kick
 

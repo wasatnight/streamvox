@@ -19,6 +19,18 @@ const reasons: Record<string, [string, string]> = {
   queueFull: ['Cola llena', 'Queue full'],
 };
 const issues: Record<string, [string, string]> = {
+  obs_unavailable: ['Conecta la fuente de navegador en OBS o selecciona Escritorio.', 'Connect the OBS Browser Source or switch to Desktop.'],
+  obs_kokoro: ['La salida hacia OBS necesita una voz Kokoro instalada.', 'OBS output requires an installed Kokoro voice.'],
+  obs_playback: ['Activa el audio en la fuente de OBS y vuelve a reproducir.', 'Enable audio in the OBS source and try playing again.'],
+  obs_clip_missing: ['El audio para OBS caducó. Vuelve a reproducir el mensaje.', 'The OBS audio expired. Play the message again.'],
+  twitch_expired: ['La autorización caducó. Prepara otra conexión.', 'Authorization expired. Prepare a new connection.'],
+  twitch_denied: ['La autorización de Twitch se canceló.', 'Twitch authorization was cancelled.'],
+  twitch_auth_failed: ['Comprueba el tipo de aplicación y la URL de redirección en Twitch Developers.', 'Check the application type and redirect URL in Twitch Developers.'],
+  twitch_channel_missing: ['Twitch no encontró el canal. Revisa el nombre y vuelve a conectar.', 'Twitch could not find the channel. Check its name and reconnect.'],
+  twitch_scope: ['Twitch no autorizó la lectura del chat. Vuelve a conectar la cuenta.', 'Twitch did not authorize chat reads. Reconnect your account.'],
+  twitch_revoked: ['La sesión de Twitch se revocó. Autoriza otra conexión.', 'The Twitch session was revoked. Authorize a new connection.'],
+  twitch_subscription: ['Twitch rechazó la suscripción al chat. Revisa el canal y la autorización.', 'Twitch rejected the chat subscription. Check the channel and authorization.'],
+  twitch_network: ['Se perdió la conexión con Twitch. El estudio volverá a intentarlo.', 'The Twitch connection was lost. The studio will retry.'],
   no_voice: ['Activa Kokoro o instala una voz local para este idioma.', 'Enable Kokoro or install a local voice for this language.'],
   voice_unavailable: ['La voz del dispositivo ya no está disponible.', 'The device voice is no longer available.'],
   muted: ['Desactiva el silencio de emergencia para escuchar.', 'Turn off emergency mute to listen.'],

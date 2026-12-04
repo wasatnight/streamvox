@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>StreamVox · OBS</title>
+  <link rel="stylesheet" href="./obs.css">
+  <script type="module" src="./obs.js"></script>
+</head>
+<body>
+  <main id="on-air" hidden>
+    <div class="line"><strong id="speaker"></strong><span id="platform"></span></div>
+    <p id="caption"></p>
+    <canvas id="wave" width="600" height="40" aria-hidden="true"></canvas>
+  </main>
+  <button id="unlock" type="button" hidden>Activar audio · Enable audio</button>
+</body>
+</html>

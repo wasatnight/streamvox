@@ -1,6 +1,6 @@
 # Arquitectura de StreamVox by VoxTexto
 
-## Fase 1
+## Base de la Fase 1
 
 El estudio y la landing son una sola aplicación React, Vite y TypeScript. La URL /#studio abre el estudio. Zustand guarda preferencias pequeñas con versión en localStorage. El historial, los mensajes, el audio y la cola permanecen en memoria. SQLite pertenece al servicio local y registra las instalaciones de modelo después de verificar los archivos. El navegador y Tauri comparten el mismo frontend.
 
@@ -30,3 +30,7 @@ Bucle local en 127.0.0.1:4783, orígenes exactos, encabezado de aplicación para
 - HTTP para WAV, estado y progreso. Las fuentes remotas y el canal de eventos WebSocket se incorporan cuando exista un productor de eventos real.
 - Tauri 2 requiere Rust, MSVC y WebView2 en Windows. El servicio Python arranca por separado durante desarrollo. El empaquetado se evalúa en Fase 6.
 - Se adopta Apache-2.0 para el código propio. Piper GPL-3.0 y licencias por voz requieren revisión antes de distribuir. Consulta el [registro de modelos](docs/MODELS.md).
+
+## Fase 2
+
+Consulta [Twitch, OBS y nivel de salida](docs/ARCHITECTURE-LIVE.md) para la arquitectura de integración y [la guía de plataformas](docs/PLATFORMS.md) para configurarlas.
