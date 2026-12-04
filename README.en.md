@@ -1,5 +1,7 @@
 # StreamVox by VoxTexto
 
+**Windows 10/11 x64** · [Download installer (.exe)](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.1/StreamVox-0.2.0-beta.1-Windows-x64-Setup.exe) · [Download as ZIP](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.1/StreamVox-0.2.0-beta.1-Windows-x64-Setup.zip) · [Beta release and SHA-256](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.1)
+
 **FROM CHAT TO VOICE.** Your community has never sounded like this.
 
 A local voice studio for streamers. Get chat from Twitch or the labeled simulator, apply moderation, and read queued messages aloud with Kokoro, Piper, Web Speech, or a compatible local voice API. Route supported voices to the desktop or the OBS Browser Source. Azure Speech is available for manual previews. The Liquid Violet interface is available in Spanish and English.

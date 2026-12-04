@@ -1,6 +1,6 @@
 # StreamVox 0.2.0 beta 1 para Windows
 
-Descarga **StreamVox-0.2.0-beta.1-Windows-x64-Setup.exe** desde la [publicación de GitHub](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.1). El instalador beta no tiene firma de código de VoxTexto. Puedes cotejar el SHA-256 del archivo con el que acompaña la publicación.
+Descarga **StreamVox-0.2.0-beta.1-Windows-x64-Setup.exe** desde la [publicación de GitHub](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.1). También puedes descargar **StreamVox-0.2.0-beta.1-Windows-x64-Setup.zip** y extraer el mismo instalador. El instalador beta no tiene firma de código de VoxTexto. Puedes cotejar el SHA-256 del archivo con el que acompaña la publicación.
 
 ## Primera apertura
 
