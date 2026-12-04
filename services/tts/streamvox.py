@@ -65,7 +65,7 @@ async def local_boundary(request: Request, call_next):
     host = request.headers.get("host")
     origin = request.headers.get("origin", "")
     callback = request.method == "GET" and request.url.path == "/v1/twitch/callback"
-    source = request.url.path in {"/obs", "/obs.js", "/obs.css", "/obs/receiver"} or request.url.path.startswith("/obs/audio/")
+    source = request.url.path in {"/obs", "/obs.js", "/obs.css", "/obs/receiver"} or request.url.path.startswith(("/obs/audio/", "/obs/platforms/"))
     studio_page = DESKTOP_WEB and request.method in {"GET", "HEAD"} and request.url.path.startswith("/app/")
     if host != "127.0.0.1:4783" and not (callback and host == "localhost:4783"):
         return JSONResponse({"detail": "local_only"}, 403)

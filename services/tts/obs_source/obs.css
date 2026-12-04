@@ -2,6 +2,9 @@
 body { margin: 0; padding: 1rem; color: #fcf2ff; font: 20px/1.35 system-ui, sans-serif; background: transparent; }
 main { width: min(100%, 34rem); margin: auto auto 0 0; border: 1px solid #9e6cb8; border-radius: 16px; background: #1d1028f2; padding: .85rem 1rem .55rem; }
 .line { display: flex; gap: .65rem; align-items: baseline; flex-wrap: wrap; overflow-wrap: anywhere; }
+.speaker-line { display: inline-flex; align-items: center; gap: .42rem; max-width: 100%; }
+.speaker-line strong { min-width: 0; }
+#platform-mark { flex: none; }
 strong { font-size: 1.15em; }
 #platform { color: #f9b3df; font-size: .8em; }
 p { margin: .3rem 0 .15rem; overflow-wrap: anywhere; white-space: pre-wrap; }

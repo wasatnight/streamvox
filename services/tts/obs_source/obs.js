@@ -5,6 +5,7 @@ const unlock = document.querySelector('#unlock');
 const speaker = document.querySelector('#speaker');
 const caption = document.querySelector('#caption');
 const platform = document.querySelector('#platform');
+const platformMark = document.querySelector('#platform-mark');
 const canvas = document.querySelector('#wave');
 const drawing = canvas.getContext('2d');
 const samples = new Float32Array(256);
@@ -118,8 +119,12 @@ async function process(item) {
     reset();
     current = item.id;
     speaker.textContent = item.title;
+    speaker.style.color = item.authorColor || '';
     caption.textContent = item.text;
     platform.textContent = item.source;
+    const mark = item.platform === 'twitch' || item.platform === 'kick' ? '/obs/platforms/' + item.platform + '.svg' : '';
+    platformMark.hidden = !mark;
+    if (mark && platformMark.getAttribute('src') !== mark) platformMark.src = mark;
     if (item.route === 'obs') {
       graph();
       const response = await local('/obs/audio/' + item.id + '?consumer=' + consumer);

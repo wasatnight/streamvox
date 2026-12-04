@@ -1,6 +1,7 @@
 # Avisos de terceros
 
 - React y Vite (MIT), Zustand (MIT), Motion (MIT), Lucide (ISC, con avisos adicionales de Feather). Consulta las licencias que acompañan cada dependencia del archivo package-lock.json.
+- Los iconos de Twitch y Kick se obtuvieron de [Simple Icons](https://github.com/simple-icons/simple-icons). Las marcas pertenecen a sus titulares y se usan para identificar la procedencia de los mensajes.
 - Barlow y Barlow Condensed de Jeremy Tribby y sus colaboradores, SIL Open Font License 1.1. Los textos OFL están junto a las fuentes en apps/web/public/brand.
 - Tauri, MIT o Apache-2.0. Rust y WebView2 tienen sus propios términos.
 - El instalador beta incluye uv 0.13.10 bajo MIT o Apache-2.0, el SDK de Microsoft Edge WebView2 con su licencia, y los instaladores oficiales de WebView2 y Visual C++. Los avisos redistribuidos se copian a la carpeta `licenses`.

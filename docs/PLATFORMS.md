@@ -17,6 +17,12 @@ La aplicación solicita `user:read:chat` mediante OAuth con PKCE y escucha `chan
 
 Las reglas de moderación y asignaciones de voz por plataforma se ajustan en el estudio. La conexión se recupera automáticamente si el gateway vuelve a estar disponible.
 
+## Colores y voces del chat
+
+El nombre y el avatar de cada cuenta tienen un color estable en el chat. Los iconos junto al nombre indican si el mensaje llegó de Twitch o Kick. OBS muestra el mismo color e icono cuando se lee el mensaje.
+
+En **Panel de control → Cola de voz → Voz del chat**, elige **Una voz configurada** o **Todas en orden aleatorio**. El modo aleatorio recorre las voces instaladas del idioma del mensaje que puedan sonar por la salida seleccionada. Las asignaciones de **Voice Studio** tienen prioridad. El modo se guarda en las preferencias y al crear un perfil.
+
 ## Reproducir o mostrar la voz en OBS
 
 1. Abre **Integraciones → OBS** y pulsa **Crear URL de fuente**. Copia la URL privada completa, incluido el fragmento.

@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { CSSProperties, FormEvent } from 'react';
 import {
   Activity, ArrowDownLeft, ArrowLeft, AudioLines, ChevronRight, Headphones, LayoutDashboard, ListMusic, Maximize2,
   MessageSquare, Minimize2, Radio, Send, Settings2, ShieldCheck, Square, Trash2, X,
 } from 'lucide-react';
 import { Brand, LiquidArt } from '../../../packages/ui/Brand';
 import { platforms, roles } from '../../../packages/core/moderation';
+import { chatAuthorColor } from '../../../packages/core/chat-author';
 import { simulate } from '../../../packages/connectors';
 import type { Platform, Role } from '../../../packages/types';
 import { canUseInChat } from '../../../packages/core/voice-catalog';
 import { displayLanguage, platformName, reasonText, useCopy } from './i18n';
 import { chatLanguages, currentVoices, useStudio } from './store';
 import { Locale, PageTitle, Player } from './Shared';
+import { PlatformMark } from './PlatformMark';
 import { Library, VoiceStudio } from './Voices';
 import { Moderation, Settings } from './Preferences';
 import { KickPanel, ObsPanel, TwitchPanel } from './LiveIntegrations';
@@ -113,9 +115,13 @@ function Chat() {
       <button className="button secondary small-button" onClick={cycle}>{simulating ? <Square size={14} /> : <Radio size={15} />}{simulating ? t('Detener', 'Stop') : t('Generar chat', 'Generate chat')}</button></header>
     <div className="chat-feed" role="log" aria-label={t('Mensajes del estudio', 'Studio messages')}>
       {!chat.length ? <div className="empty"><MessageSquare size={28} /><strong>{t('Esperando el primer mensaje', 'Waiting for the first message')}</strong><p>{t('Escribe abajo para probar tu regla de voz.', 'Type below to try your voice rules.')}</p></div> :
-        <ul className="feed-list">{[...chat].reverse().map(({ message, reason, speech }) => <li key={message.id} className={reason ? 'blocked' : ''}>
-          <span className={'avatar ' + message.platform} aria-hidden="true">{message.user.slice(0, 2).toUpperCase()}</span>
-          <div className="utterance"><strong>{message.user}</strong><small>{message.source === 'simulator' ? t('Simulador', 'Simulator') + ' · ' : ''}{platformName[message.platform]} · {message.language.toUpperCase()}</small>
+        <ul className="feed-list">{[...chat].reverse().map(({ message, authorColor, reason, speech }) => <li key={message.id} className={reason ? 'blocked' : ''}
+          style={{ '--chat-author': authorColor } as CSSProperties}>
+          <span className="avatar" aria-hidden="true">{Array.from(message.user).slice(0, 2).join('').toUpperCase()}</span>
+          <div className="utterance"><div className="message-meta">
+            <span className="chat-author"><PlatformMark platform={message.platform} /><strong>{message.user}</strong></span>
+            <small>{message.source === 'simulator' ? t('Simulador', 'Simulator') + ' · ' : ''}{platformName[message.platform]} · {message.language.toUpperCase()}</small>
+          </div>
             <p>{message.text}</p>{reason ? <span className="decision"><ShieldCheck size={13} />{reasonText(reason, t)}</span> :
               speech !== message.text && <span className="decision"><AudioLines size={13} />{speech}</span>}</div>
         </li>)}</ul>}
@@ -145,9 +151,20 @@ function Queue() {
   return <section className="panel queue-panel" aria-labelledby="queue-title">
     <header className="panel-heading"><div><h2 id="queue-title"><ListMusic size={21} />{t('Cola de voz', 'Voice queue')}</h2><p>{s.queue.length} / {s.limit} {t('en espera', 'waiting')}</p></div>
       <button className="icon" aria-label={t('Vaciar cola', 'Clear queue')} title={t('Vaciar cola', 'Clear queue')} disabled={!s.queue.length} onClick={s.clear}><Trash2 size={18} /></button></header>
-    <div className="queue-auto"><label className="checkbox"><input type="checkbox" checked={s.auto} disabled={s.muted} onChange={event => s.setAuto(event.target.checked)} />{t('Reproducción automática', 'Autoplay')}</label></div>
-    {s.queue.length ? <ol className="queue-list">{s.queue.map(({ message, text }) => <li key={message.id}>
-      <span><strong>{message.user}</strong><small>{text}</small></span>
+    <div className="queue-auto">
+      <label className="checkbox"><input type="checkbox" checked={s.auto} disabled={s.muted} onChange={event => s.setAuto(event.target.checked)} />{t('Reproducción automática', 'Autoplay')}</label>
+      <label className="queue-voice-mode">{t('Voz del chat', 'Chat voice')}
+        <select value={s.voiceMode} onChange={event => s.prefs({ voiceMode: event.target.value === 'shuffle' ? 'shuffle' : 'fixed' })}
+          aria-describedby={s.voiceMode === 'shuffle' ? 'queue-voice-hint' : undefined}>
+          <option value="fixed">{t('Una voz configurada', 'One configured voice')}</option>
+          <option value="shuffle">{t('Todas en orden aleatorio', 'Shuffle all voices')}</option>
+        </select>
+      </label>
+      {s.voiceMode === 'shuffle' && <p className="hint" id="queue-voice-hint">{t('Alterna las voces disponibles para el idioma y la salida. Las asignaciones tienen prioridad.',
+        'Rotate through voices for the message language and output. Voice assignments take priority.')}</p>}
+    </div>
+    {s.queue.length ? <ol className="queue-list">{s.queue.map(({ message, text, authorColor }) => <li key={message.id} style={{ '--chat-author': authorColor ?? chatAuthorColor(message) } as CSSProperties}>
+      <span><span className="chat-author"><PlatformMark platform={message.platform} describe /><strong>{message.user}</strong></span><small>{text}</small></span>
       <button className="icon small" aria-label={t('Quitar mensaje de ', 'Remove message by ') + message.user} onClick={() => s.remove(message.id)}><X size={17} /></button></li>)}</ol> :
       <div className="empty"><ListMusic size={28} /><strong>{t('La cola está vacía', 'Queue is empty')}</strong><p>{t('Los mensajes que pasen la moderación aparecerán aquí.', 'Messages that pass moderation will appear here.')}</p></div>}
     <div className="panel-footer"><a className="text-link" href="#studio/moderation"><ShieldCheck size={16} />{t('Editar filtros', 'Edit filters')}</a>

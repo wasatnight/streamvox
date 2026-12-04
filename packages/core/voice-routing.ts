@@ -3,6 +3,7 @@ import type { ChatMessage, Voice } from '../types';
 export const routeScopes = ['user', 'event', 'role', 'platform'] as const;
 export type VoiceScope = typeof routeScopes[number];
 export type VoiceRoute = { scope: VoiceScope; match: string; language: string; voiceId: string };
+export type VoiceMode = 'fixed' | 'shuffle';
 
 export const voiceKey = (voice: Voice) => voice.engine + '/' + voice.id + (voice.speaker ? '#' + voice.speaker : '');
 
@@ -20,7 +21,8 @@ export function findVoice(voices: Voice[], key: string | undefined): Voice | und
 }
 export const normalizeMatch = (text: string) => text.normalize('NFKC').trim().toLowerCase();
 
-export function selectVoice(message: ChatMessage, voices: Voice[], routes: VoiceRoute[], fallback: string | undefined) {
+export function selectVoice(message: ChatMessage, voices: Voice[], routes: VoiceRoute[], fallback: string | undefined,
+  rotate?: (candidates: Voice[]) => Voice | undefined) {
   const candidates = voices.filter(voice => voice.installed && voice.language === message.language);
   const values: Record<VoiceScope, string[]> = {
     user: [normalizeMatch(message.user), normalizeMatch(message.login ?? message.user)], event: [message.metadata.event], role: message.roles, platform: [message.platform],
@@ -32,5 +34,40 @@ export function selectVoice(message: ChatMessage, voices: Voice[], routes: Voice
       if (voice) return voice;
     }
   }
-  return findVoice(candidates, fallback) ?? candidates[0];
+  return rotate?.(candidates) ?? findVoice(candidates, fallback) ?? candidates[0];
+}
+
+export class VoiceRotation {
+  private cycles = new Map<string, { used: Set<string>; last?: string }>();
+
+  pick(language: string, voices: Voice[]): Voice | undefined {
+    const available = new Map<string, Voice>();
+    for (const voice of voices) {
+      available.set(voiceKey(voice), voice);
+      if (voice.engine === 'piper') {
+        for (let speaker = 1; speaker < (voice.speakerCount ?? 1); speaker++) {
+          const variant = { ...voice, speaker };
+          available.set(voiceKey(variant), variant);
+        }
+      }
+    }
+    if (!available.size) return;
+
+    const cycle = this.cycles.get(language) ?? { used: new Set<string>() };
+    for (const key of cycle.used) {
+      if (!available.has(key)) cycle.used.delete(key);
+    }
+    let remaining = [...available.keys()].filter(key => !cycle.used.has(key));
+    if (!remaining.length) {
+      cycle.used.clear();
+      remaining = [...available.keys()];
+    }
+    if (remaining.length > 1) remaining = remaining.filter(key => key !== cycle.last);
+
+    const chosen = remaining[Math.floor(Math.random() * remaining.length)];
+    cycle.used.add(chosen);
+    cycle.last = chosen;
+    this.cycles.set(language, cycle);
+    return available.get(chosen);
+  }
 }

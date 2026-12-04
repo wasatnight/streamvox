@@ -99,7 +99,7 @@ const voiceCeilingCurve = Float32Array.from({ length: 4097 }, (_, index) => {
 });
 
 const localSpeech: TTSEngine = {
-  async start({ text, voice, speed, volume, sink, output, title, source, sample }, signal) {
+  async start({ text, voice, speed, volume, sink, output, title, source, sample, platform, authorColor }, signal) {
     const clip = output === 'obs' ? crypto.randomUUID() : undefined;
     if (!clip) unlockAudio();
     const response = await request('/speech' + (clip ? '?clip=' + clip : ''), {
@@ -107,7 +107,7 @@ const localSpeech: TTSEngine = {
       headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
     });
     signal.throwIfAborted();
-    if (clip) return overlayPlayback({ id: clip, route: 'obs', title, text, source, gain: volume }, signal);
+    if (clip) return overlayPlayback({ id: clip, route: 'obs', title, text, source, gain: volume, platform, authorColor }, signal);
     const wav = await response.arrayBuffer();
     signal.throwIfAborted();
     const audioContext = context! as AudioContext & { setSinkId?(deviceId: string): Promise<void> };

@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 router = APIRouter()
 STATIC = Path(__file__).with_name("obs_source")
 SECURE = {
-    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src blob:; base-uri 'none'; frame-ancestors 'none'",
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; media-src blob:; base-uri 'none'; frame-ancestors 'none'",
     "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff",
 }
 
@@ -27,6 +27,8 @@ class Playback(BaseModel):
     title: str = Field(max_length=100)
     text: str = Field(max_length=500)
     source: str = Field(max_length=35)
+    platform: Literal["twitch", "kick", "tiktok"] | None = None
+    authorColor: str | None = Field(default=None, max_length=24, pattern=r"^hsl\([0-9]{1,3} [0-9]{1,3}% [0-9]{1,3}%\)$")
     gain: float = Field(ge=0, le=4)
     wave: list[float] = Field(default_factory=list, max_length=32)
 
@@ -180,6 +182,11 @@ def script():
 @router.get("/obs.css")
 def style():
     return FileResponse(STATIC / "obs.css", media_type="text/css", headers=SECURE)
+
+
+@router.get("/obs/platforms/{platform}.svg")
+def platform_icon(platform: Literal["twitch", "kick"]):
+    return FileResponse(STATIC / "platforms" / (platform + ".svg"), media_type="image/svg+xml", headers=SECURE)
 
 
 @router.post("/obs/receiver")

@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { simulate } from '../packages/connectors';
+import { ChatAuthorColors } from '../packages/core/chat-author';
 import { kokoroVoices } from '../packages/core/engines';
-import { selectVoice, voiceKey } from '../packages/core/voice-routing';
+import { selectVoice, VoiceRotation, voiceKey } from '../packages/core/voice-routing';
 import type { VoiceRoute } from '../packages/core/voice-routing';
 
 it('applies user rules ahead of platform rules and preserves the language boundary', () => {
@@ -18,4 +19,36 @@ it('applies user rules ahead of platform rules and preserves the language bounda
   expect(selectVoice(simulate('Hello', 'Luna', 'twitch', 'en'), voices, routes, '')).toBe(bella);
   expect(selectVoice(simulate('Hola', 'Otro', 'twitch', 'es'), voices, routes, '')).toBe(dora);
   expect(selectVoice(simulate('Hola', 'Luna', 'twitch', 'es'), [dora], routes, '')).toBe(dora);
+});
+
+it('rotates through compatible voices before repeating and honors explicit assignments', () => {
+  const rotation = new VoiceRotation();
+  const voices = kokoroVoices(true);
+  const message = simulate('Hola', 'Luna', 'kick', 'es');
+  const select = (routes: VoiceRoute[] = []) =>
+    selectVoice(message, voices, routes, '', choices => rotation.pick(message.language, choices))!;
+  const firstCycle = [select(), select(), select()];
+  expect(new Set(firstCycle.map(voiceKey)).size).toBe(3);
+  expect(firstCycle.every(voice => voice.language === 'es')).toBe(true);
+  expect(voiceKey(select())).not.toBe(voiceKey(firstCycle[2]));
+  expect(select([{ scope: 'platform', match: 'kick', language: 'es', voiceId: 'kokoro/ef_dora' }]).id).toBe('ef_dora');
+  expect(selectVoice(message, voices, [], 'kokoro/em_alex')?.id).toBe('em_alex');
+});
+
+it('rotates through individual Piper speakers and checks which packages remain available', () => {
+  const rotation = new VoiceRotation();
+  const [dora] = kokoroVoices(true);
+  const piper = { ...dora, engine: 'piper' as const, id: 'bank', speakerCount: 3 };
+  const firstCycle = Array.from({ length: 3 }, () => rotation.pick('es', [piper])!);
+  expect(new Set(firstCycle.map(voiceKey))).toEqual(new Set(['piper/bank', 'piper/bank#1', 'piper/bank#2']));
+  expect(rotation.pick('es', [dora])).toBe(dora);
+  expect(rotation.pick('es', [])).toBeUndefined();
+});
+
+it('keeps a chat color for the same account across messages and normalizes display variations', () => {
+  const colors = new ChatAuthorColors();
+  const luna = colors.assign({ user: 'Luna', login: 'luna', platform: 'twitch' });
+  expect(colors.assign({ user: 'LUNA', login: 'Ｌｕｎａ', platform: 'twitch' })).toBe(luna);
+  const channels = ['Mar', 'Eva', 'Paz', 'Ana'].map(user => colors.assign({ user, platform: 'kick' }));
+  expect(new Set([luna, ...channels]).size).toBe(5);
 });

@@ -1,4 +1,4 @@
-import type { OutputRoute, Playback } from '../types';
+import type { OutputRoute, Platform, Playback } from '../types';
 import { localRequest, postLocal } from './local-api';
 
 export type ObsStatus = {
@@ -11,7 +11,7 @@ export const obs = {
 };
 type Item = {
   id: string; route: OutputRoute; state: 'playing' | 'paused' | 'stopped';
-  title: string; text: string; source: string; gain: number; wave: number[];
+  title: string; text: string; source: string; gain: number; wave: number[]; platform?: Platform; authorColor?: string;
 };
 let feedback: ObsStatus['feedback'] = null;
 export const remoteSignal = () => feedback;

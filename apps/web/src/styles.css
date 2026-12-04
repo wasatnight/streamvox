@@ -208,11 +208,13 @@ legend { color: var(--muted); padding-inline: .3rem; }
 .feed-list, .queue-list, .profile-list { margin: 0; padding: 0; list-style: none; }
 .feed-list li { display: flex; align-items: flex-start; gap: .65rem; padding: .78rem .95rem; border-bottom: 1px solid var(--line); }
 .feed-list li:last-child { border-bottom: 0; }
-.avatar { flex: none; width: 36px; height: 36px; display: grid; place-items: center; font-weight: 700; font-size: .83rem; color: #ffdbf3; background: #482453; border-radius: 10px; }
-.avatar.kick { background: #393054; color: #e9d9ff; }
-.avatar.tiktok { background: #4a263f; color: #ffd0eb; }
+.avatar { flex: none; width: 36px; height: 36px; display: grid; place-items: center; font-weight: 700; font-size: .83rem; color: var(--chat-author); background: #482453; background: color-mix(in srgb, var(--chat-author) 18%, var(--surface-deep)); border-radius: 10px; }
+.message-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .5rem; }
+.chat-author { display: inline-flex; align-items: center; gap: .35rem; max-width: 100%; color: var(--chat-author); overflow-wrap: anywhere; }
+.chat-author strong { min-width: 0; }
+.chat-platform-mark { display: block; flex: none; }
 .utterance { min-width: 0; overflow-wrap: anywhere; }
-.utterance small { margin-left: .5rem; color: var(--quiet); }
+.utterance small { color: var(--quiet); }
 .utterance p { margin-top: .18rem; color: var(--ink); }
 .decision { display: inline-flex; align-items: baseline; gap: .35rem; color: var(--lavender); font-size: .87rem; }
 .blocked .decision { color: var(--danger); }
@@ -221,7 +223,8 @@ legend { color: var(--muted); padding-inline: .3rem; }
 .chat-form summary { margin-top: .24rem; }
 .compose-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin-block: .6rem; }
 .compose-settings label:not(.checkbox), .editor-panel label:not(.checkbox), .profile-form label { display: grid; gap: .35rem; }
-.queue-auto { padding: .63rem 1rem; border-bottom: 1px solid var(--line); }
+.queue-auto { display: grid; gap: .5rem; padding: .63rem 1rem; border-bottom: 1px solid var(--line); }
+.queue-voice-mode { display: grid; gap: .25rem; color: var(--muted); }
 .checkbox { display: flex; align-items: center; gap: .55rem; min-height: 30px; color: var(--muted); }
 .queue-list { max-height: 281px; overflow-y: auto; }
 .queue-list li { display: flex; justify-content: space-between; gap: .6rem; align-items: center; padding: .6rem .8rem; border-bottom: 1px solid var(--line); }

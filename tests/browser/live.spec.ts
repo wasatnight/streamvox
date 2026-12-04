@@ -74,6 +74,13 @@ test.describe('OBS browser audio output', () => {
     await page.getByRole('button', { name: 'Reproducir cola' }).click();
     await expect(source.locator('#caption')).toContainText('una sola salida', { timeout: 70_000 });
     await expect(source.locator('#on-air')).toBeVisible();
+    const mark = source.locator('#platform-mark');
+    await expect(mark).toBeVisible();
+    await expect(mark).toHaveAttribute('src', '/obs/platforms/twitch.svg');
+    await expect.poll(() => mark.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    const chatName = page.getByRole('log').getByText('Invitado');
+    const authorColor = await chatName.evaluate(node => getComputedStyle(node).color);
+    await expect(source.locator('#speaker')).toHaveCSS('color', authorColor);
     await expect.poll(async () => {
       const live = await request.get(endpoint + '/v1/obs/status', { headers });
       return (await live.json()).feedback?.peak ?? 0;
