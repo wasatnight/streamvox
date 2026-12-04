@@ -18,6 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+import kick_relay
 import obs
 import twitch
 from piper_models import PiperModels, available as piper_available
@@ -43,6 +44,7 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 obs.bridge.configure_storage(DATA / "obs-link")
 app.include_router(obs.router)
 app.include_router(twitch.router)
+app.include_router(kick_relay.router)
 if DESKTOP_WEB:
     ORIGINS.add("http://127.0.0.1:4783")
     app.mount("/app", StaticFiles(directory=DESKTOP_WEB, html=True))

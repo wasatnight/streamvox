@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { ArrowUpRight, AudioLines, ClipboardCopy, Radio, RefreshCw, Twitch } from 'lucide-react';
+import { ArrowUpRight, AudioLines, ClipboardCopy, MessageSquare, Radio, RefreshCw, Twitch } from 'lucide-react';
 import { twitch } from '../../../packages/connectors/twitch';
+import { kick } from '../../../packages/connectors/kick';
 import { obs } from '../../../packages/core/obs';
 import { supportsObs } from '../../../packages/core/voice-catalog';
 import { displayLanguage, errorText, useCopy } from './i18n';
@@ -67,6 +68,63 @@ export function TwitchPanel() {
       </details>
       {(error || connection?.error) && <p role="status" className="form-error">{errorText(error || connection?.error || '', t)}</p>}
     </form>
+  </section>;
+}
+
+export function KickPanel() {
+  const t = useCopy();
+  const s = useStudio();
+  const connection = s.kick;
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const connected = connection?.state === 'connected';
+  const active = connected || connection?.state === 'reconnecting';
+  const labels = {
+    idle: t('Sin conectar', 'Disconnected'), connected: t('Conectado', 'Connected'),
+    reconnecting: t('Reconectando…', 'Reconnecting…'), error: t('Conexión interrumpida', 'Connection interrupted'),
+  };
+  async function toggle() {
+    setPending(true);
+    setError('');
+    try {
+      if (active) {
+        await kick.disconnect();
+        if (connection) useStudio.setState({ kick: { ...connection, state: 'idle', channel: '', error: null } });
+      } else {
+        const { events: _events, cursor: _cursor, epoch: _epoch, ...next } = await kick.connect(s.kickLanguage);
+        useStudio.setState({ kick: next });
+      }
+    } catch (error) { setError(error instanceof Error ? error.message : 'request_failed'); }
+    finally { setPending(false); }
+  }
+
+  return <section className="panel live-panel" aria-labelledby="kick-title">
+    <header><span className="track-icon"><MessageSquare size={23} /></span><div><h2 id="kick-title">Kick</h2>
+      <p>{connection?.channel ? '#' + connection.channel : t('Recibe mensajes del chat de Kick.', 'Receive Kick chat messages.')}</p></div>
+      <span className={'status-badge ' + (connected ? 'on' : '')} role="status"><span className="status-dot" />
+        {pending ? t('Un momento…', 'Working…') : connection?.configured ? labels[connection.state] : t('Falta configurar el gateway', 'Gateway setup required')}
+      </span></header>
+    <div className="live-fields kick-fields">
+      <label>{t('Idioma de Kick', 'Kick chat language')}
+        <select value={s.kickLanguage} onChange={event => s.prefs({ kickLanguage: event.target.value })} disabled={active || pending}>
+          {chatLanguages(s, s.kickLanguage).map(code => <option key={code} value={code}>{displayLanguage(code, s.language)}</option>)}
+        </select></label>
+      <div className="live-actions">
+        <button type="button" className={'button ' + (active ? 'secondary' : 'primary')} disabled={pending || !connection?.configured} onClick={() => void toggle()}>
+          {active ? t('Desconectar Kick', 'Disconnect Kick') : t('Conectar Kick', 'Connect Kick')}
+        </button>
+      </div>
+      <details className="live-help"><summary>{t('Configurar el gateway de Kick', 'Set up the Kick gateway')}</summary>
+        <p>{t('Activa los webhooks en Kick Developers. Configura estas variables en el entorno del servicio local de StreamVox.',
+          'Enable webhooks in Kick Developers. Set these variables in the StreamVox service environment.')}</p>
+        <code>STREAMVOX_KICK_RELAY_URL</code>
+        <code>STREAMVOX_KICK_RELAY_KEY</code>
+        <a href="https://github.com/KickEngineering/KickDevDocs/blob/main/events/introduction.md" target="_blank" rel="noreferrer">
+          {t('Guía oficial de webhooks de Kick', 'Official Kick webhook guide')}
+        </a>
+      </details>
+      {(error || connection?.error) && <p role="status" className="form-error">{errorText(error || connection?.error || '', t)}</p>}
+    </div>
   </section>;
 }
 

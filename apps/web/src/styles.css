@@ -184,6 +184,8 @@ legend { color: var(--muted); padding-inline: .3rem; }
 .studio-hero .liquid-traces { opacity: .55; }
 .studio-hero h1, .page-title h1 { font-size: clamp(2.65rem, 5.1vw, 4.2rem); color: var(--hero-ink); letter-spacing: -.018em; }
 .studio-hero p, .page-title p { max-width: 64ch; margin-top: .55rem; }
+.studio-sources { display: flex; flex-wrap: wrap; gap: .45rem; }
+.studio-sources .status-badge { white-space: normal; overflow-wrap: anywhere; }
 .status-badge { display: inline-flex; align-items: center; gap: .5rem; padding: .5rem .68rem; color: var(--ink); background: var(--surface-deep); border: 1px solid var(--target); border-radius: var(--pill); white-space: nowrap; }
 .status-dot { width: .55rem; height: .55rem; border-radius: 50%; background: var(--lavender); }
 .status-badge.on { border-color: var(--accent); }
@@ -402,6 +404,9 @@ legend { color: var(--muted); padding-inline: .3rem; }
 .live-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: .84rem 1rem; padding: 1rem 1.15rem; }
 .live-fields label:not(.checkbox) { display: grid; gap: .35rem; min-width: 0; }
 .live-actions, .live-help, .live-fields > .form-error { grid-column: 1 / -1; }
+.kick-fields { grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); }
+.kick-fields .live-actions { grid-column: auto; align-self: end; }
+.kick-fields .live-help code { display: block; overflow-wrap: anywhere; }
 .live-actions { display: flex; flex-wrap: wrap; gap: .55rem; }
 .live-help p { margin: .3rem 0; }
 .live-help code { color: var(--lavender); font-size: .82rem; overflow-wrap: anywhere; }

@@ -12,14 +12,15 @@
 ## Fase 2 · Twitch y OBS
 
 - [x] Implementar OAuth con PKCE, el permiso de lectura y EventSub channel.chat.message.
-- [ ] Confirmar autorización y mensajes de un canal de Twitch con una cuenta y aplicación registradas.
+- [x] Confirmar autorización y mensajes de un canal de Twitch con una cuenta y aplicación registradas.
 - [x] Cubrir reconexión y deduplicación con pruebas locales del contrato de EventSub.
 - [x] Verificar la fuente autenticada en OBS, la salida exclusiva y el nivel de voz por destino.
 
 ## Fase 3 · Kick
 
-- [ ] Validar webhook oficial chat.message.sent y retransmisión autenticada.
-- [ ] Probar multistream y aislamiento de sesiones.
+- [x] Implementar chat.message.sent con firma validada, deduplicación y retransmisión autenticada.
+- [x] Comprobar multistream y aislamiento de sesiones con eventos de prueba.
+- [ ] Desplegar el gateway HTTPS y validar la recepción de un canal real de Kick.
 
 ## Fase 4 · TikTok LIVE
 

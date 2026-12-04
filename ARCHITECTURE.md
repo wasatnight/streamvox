@@ -13,7 +13,7 @@ El estudio y la landing son una sola aplicación React, Vite y TypeScript. La UR
 | packages/core | Normalización, moderación, cola y adaptadores TTS |
 | packages/connectors | Contrato de conectores y simulador |
 | services/tts | FastAPI, Kokoro ONNX CPU, gestión de modelos y SQLite |
-| services/gateway | Frontera de fases posteriores |
+| services/gateway | Webhooks oficiales de Kick y retransmisión autenticada al estudio |
 | tests | Pruebas del núcleo y recorridos de navegador |
 
 ## Flujo de voz

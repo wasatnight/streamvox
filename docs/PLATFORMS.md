@@ -9,6 +9,14 @@
 
 La aplicación solicita `user:read:chat` mediante OAuth con PKCE y escucha `channel.chat.message` a través de EventSub. El servicio conserva las credenciales solo durante su ejecución. Si reinicias el servicio, vuelve a autorizar la cuenta. [OAuth](https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/) · [EventSub WebSocket](https://dev.twitch.tv/docs/eventsub/handling-websocket-events/)
 
+## Conectar Kick
+
+1. Configura el [gateway HTTPS](../services/gateway/README.md) con una aplicación en Kick Developers y el nombre de tu canal.
+2. Asigna la URL y clave del gateway en el entorno del servicio de StreamVox. En **Integraciones → Kick**, elige el idioma y pulsa **Conectar Kick**.
+3. Envía un mensaje en el chat del canal. El **Panel de control** muestra la plataforma de cada mensaje. Puedes dejar Twitch conectado a la vez y activar **Reproducción automática** para ambas plataformas.
+
+Las reglas de moderación y asignaciones de voz por plataforma se ajustan en el estudio. La conexión se recupera automáticamente si el gateway vuelve a estar disponible.
+
 ## Reproducir o mostrar la voz en OBS
 
 1. Abre **Integraciones → OBS** y pulsa **Crear URL de fuente**. Copia la URL privada completa, incluido el fragmento.
@@ -23,5 +31,4 @@ Puedes generar una URL de **Solo audio** que mantiene la señal y oculta el recu
 
 ## Próximas fases
 
-- Kick · Fase 3. [API oficial](https://github.com/KickEngineering/KickDevDocs).
 - TikTok LIVE · Fase 4. Evaluación de vías oficiales y del proyecto [TikTokLive](https://github.com/isaackogan/TikTokLive).

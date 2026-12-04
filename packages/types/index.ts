@@ -3,7 +3,7 @@ export type Platform = 'twitch' | 'kick' | 'tiktok';
 export type Role = 'viewer' | 'subscriber' | 'mod';
 export type ChatMessage = {
   id: string;
-  source: 'simulator' | 'twitch';
+  source: 'simulator' | 'twitch' | 'kick';
   platform: Platform;
   channel: string;
   user: string;

@@ -14,7 +14,7 @@ import { chatLanguages, currentVoices, useStudio } from './store';
 import { Locale, PageTitle, Player } from './Shared';
 import { Library, VoiceStudio } from './Voices';
 import { Moderation, Settings } from './Preferences';
-import { ObsPanel, TwitchPanel } from './LiveIntegrations';
+import { KickPanel, ObsPanel, TwitchPanel } from './LiveIntegrations';
 
 export const sections = ['dashboard', 'voices', 'voice-studio', 'moderation', 'settings', 'integrations'] as const;
 export type Section = typeof sections[number];
@@ -72,11 +72,20 @@ function Dashboard() {
   const s = useStudio();
   const blocked = s.chat.filter(item => item.reason).length;
   const available = currentVoices(s).filter(voice => voice.installed && canUseInChat(voice)).length;
+  const channels = [
+    ...(s.twitch?.state === 'connected' ? [{ platform: 'Twitch', name: s.twitch.channel }] : []),
+    ...(s.kick?.state === 'connected' ? [{ platform: 'Kick', name: s.kick.channel }] : []),
+  ];
   return <>
     <section className="studio-hero">
       <LiquidArt paused />
       <div><h1>{t('Panel de control', 'Dashboard')}</h1><p>{t('Prueba cómo suena tu chat y ajusta qué mensajes llegan a la cola.', 'Hear how your chat sounds and choose which messages go to the queue.')}</p></div>
-      <span className={'status-badge ' + (s.simulating ? 'on' : '')}><span className="status-dot" />{s.twitch?.state === 'connected' ? 'Twitch · #' + s.twitch.channel : s.simulating ? t('Simulador en marcha', 'Simulator running') : t('Simulador manual', 'Manual simulator')}</span>
+      <div className="studio-sources">
+        {channels.map(channel => <span className="status-badge on" key={channel.platform}><span className="status-dot" />{channel.platform} · #{channel.name}</span>)}
+        {(!channels.length || s.simulating) && <span className={'status-badge ' + (s.simulating ? 'on' : '')}>
+          <span className="status-dot" />{s.simulating ? t('Simulador en marcha', 'Simulator running') : t('Simulador manual', 'Manual simulator')}
+        </span>}
+      </div>
     </section>
     <div className="meters" aria-label={t('Actividad de sesión', 'Session activity')}>
       <div><MessageSquare size={18} /><span>{t('Mensajes recientes', 'Recent messages')}</span><strong>{s.chat.length}</strong></div>
@@ -100,7 +109,7 @@ function Chat() {
     update({ ...form, text: '' });
   };
   return <section className="panel chat-panel" aria-labelledby="chat-title">
-    <header className="panel-heading"><div><h2 id="chat-title"><MessageSquare size={20} />{t('Chat del estudio', 'Studio chat')}</h2><p>{t('Recibe Twitch o prueba el simulador.', 'Receive Twitch chat or try the simulator.')}</p></div>
+    <header className="panel-heading"><div><h2 id="chat-title"><MessageSquare size={20} />{t('Chat del estudio', 'Studio chat')}</h2><p>{t('Recibe Twitch y Kick o prueba el simulador.', 'Receive Twitch and Kick chat or try the simulator.')}</p></div>
       <button className="button secondary small-button" onClick={cycle}>{simulating ? <Square size={14} /> : <Radio size={15} />}{simulating ? t('Detener', 'Stop') : t('Generar chat', 'Generate chat')}</button></header>
     <div className="chat-feed" role="log" aria-label={t('Mensajes del estudio', 'Studio messages')}>
       {!chat.length ? <div className="empty"><MessageSquare size={28} /><strong>{t('Esperando el primer mensaje', 'Waiting for the first message')}</strong><p>{t('Escribe abajo para probar tu regla de voz.', 'Type below to try your voice rules.')}</p></div> :
@@ -152,6 +161,7 @@ function Integrations() {
   return <>
     <PageTitle title={t('Integraciones y diagnóstico', 'Integrations and diagnostics')} description={t('Conecta tu chat y configura la salida de voz para el directo.', 'Connect your chat and set up the voice output for your stream.')} />
     <TwitchPanel />
+    <KickPanel />
     <ObsPanel />
     <section className="panel rows-panel"><h2>{t('Estado local', 'Local status')}</h2>
       <dl className="data-list">
@@ -162,7 +172,7 @@ function Integrations() {
       </dl>
     </section>
     <section className="panel rows-panel"><h2>{t('Hoja de ruta', 'Roadmap')}</h2>
-      <dl className="data-list">{[['Kick', 3], ['TikTok LIVE', 4], ['Voice Lab', 5]].map(([name, phase]) =>
+      <dl className="data-list">{[['TikTok LIVE', 4], ['Voice Lab', 5]].map(([name, phase]) =>
         <div key={name}><dt>{name}</dt><dd>{t('Previsto · Fase ', 'Planned · Phase ')}{phase}</dd></div>)}</dl>
     </section>
   </>;

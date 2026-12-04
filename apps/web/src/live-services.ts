@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { twitch } from '../../../packages/connectors/twitch';
+import { kick } from '../../../packages/connectors/kick';
 import { obs } from '../../../packages/core/obs';
 import { useStudio } from './store';
 
@@ -24,6 +25,27 @@ export function useLiveServices(enabled: boolean) {
         for (const message of connection.events) current.receive(message);
       }
       timer = setTimeout(poll, connection?.state === 'connected' ? 480 : 1250);
+    };
+    void poll();
+    return () => { mounted = false; clearTimeout(timer); };
+  }, [enabled]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let mounted = true;
+    let cursor: { after: number; epoch: string } | undefined;
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      const result = await kick.status(cursor).catch(() => null);
+      if (!mounted) return;
+      const current = useStudio.getState();
+      if (result) {
+        const { epoch, cursor: after, events, ...connection } = result;
+        cursor = { after, epoch };
+        if (JSON.stringify(current.kick) !== JSON.stringify(connection)) useStudio.setState({ kick: connection });
+        for (const event of events) current.receive(event);
+      } else if (current.kick) useStudio.setState({ kick: null });
+      timer = setTimeout(poll, result?.state === 'connected' ? 480 : 1600);
     };
     void poll();
     return () => { mounted = false; clearTimeout(timer); };

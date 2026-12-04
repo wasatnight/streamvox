@@ -11,6 +11,7 @@ import { overlayPlayback } from '../../../packages/core/obs';
 import { canUseInChat, supportsObs, voiceCatalog } from '../../../packages/core/voice-catalog';
 import type { ObsStatus } from '../../../packages/core/obs';
 import type { TwitchConnection } from '../../../packages/connectors/twitch';
+import type { KickConnection } from '../../../packages/connectors/kick';
 import { audioMeter } from '../../../packages/core/engines';
 import type { ChatMessage, EngineId, Language, OutputRoute, Playback, Voice } from '../../../packages/types';
 
@@ -21,6 +22,7 @@ type Preferences = {
   speed: number; volume: number; limit: number; expiry: number; priority: boolean; compact: boolean;
   profiles: Profile[]; sink: string; routes: VoiceRoute[]; output: OutputRoute; obsVolume: number;
   twitchClientId: string; twitchChannel: string; twitchLanguage: string;
+  kickLanguage: string;
 };
 type Track = { text: string; title: string; language: string; voice?: Voice; source?: string; sample?: boolean };
 type Status = 'idle' | 'loading' | 'playing' | 'paused';
@@ -29,6 +31,7 @@ type Store = Preferences & {
   state: Status; track: Track | null; previous: Track | null; engineId: EngineId | null;
   browser: Voice[]; catalog: Voice[] | null; modelStatus: ModelStatus | null; error: string; latency: number | null;
   twitch: Omit<TwitchConnection, 'events' | 'epoch' | 'cursor'> | null;
+  kick: Omit<KickConnection, 'events' | 'epoch' | 'cursor'> | null;
   obs: Pick<ObsStatus, 'enabled' | 'attached'> | null;
   prefs: (partial: Partial<Preferences>) => void; receive: (message: ChatMessage) => void;
   remove: (id: string) => void; clear: () => void; expire: () => void; setAuto: (active: boolean) => void;
@@ -115,13 +118,15 @@ export const useStudio = create<Store>()(persist((set, get) => {
       return;
     }
     set({ queue });
-    void start({ text: item.text, title: item.message.user, language: item.message.language, voice, source: item.message.source === 'twitch' ? 'Twitch' : get().language === 'es' ? 'Simulador' : 'Simulator' }, item);
+    const source = { twitch: 'Twitch', kick: 'Kick', simulator: state.language === 'es' ? 'Simulador' : 'Simulator' };
+    void start({ text: item.text, title: item.message.user, language: item.message.language, voice, source: source[item.message.source] }, item);
   }
 
   return {
     language: 'es', rules: defaultRules, favorites: [], voiceIds: { es: '', en: '' },
     speed: 1, volume: 0.85, limit: 20, expiry: 45, priority: true, compact: false, profiles: [], sink: '', routes: [], output: 'desktop', obsVolume: 0.85,
     twitchClientId: '', twitchChannel: '', twitchLanguage: 'es', twitch: null, obs: null,
+    kickLanguage: 'es', kick: null,
     chat: [], queue: [], auto: false, simulating: false, muted: false,
     state: 'idle', track: null, previous: null, engineId: null, browser: [], catalog: null, modelStatus: null, error: '', latency: null,
     prefs(partial) {
@@ -198,8 +203,8 @@ export const useStudio = create<Store>()(persist((set, get) => {
   };
 }, {
   name: 'streamvox-prefs-v1', version: 1,
-  partialize: ({ language, rules, favorites, voiceIds, speed, volume, limit, expiry, priority, compact, profiles, sink, routes, output, obsVolume, twitchClientId, twitchChannel, twitchLanguage }) => ({
-    language, rules, favorites, voiceIds, speed, volume, limit, expiry, priority, compact, profiles, sink, routes, output, obsVolume, twitchClientId, twitchChannel, twitchLanguage,
+  partialize: ({ language, rules, favorites, voiceIds, speed, volume, limit, expiry, priority, compact, profiles, sink, routes, output, obsVolume, twitchClientId, twitchChannel, twitchLanguage, kickLanguage }) => ({
+    language, rules, favorites, voiceIds, speed, volume, limit, expiry, priority, compact, profiles, sink, routes, output, obsVolume, twitchClientId, twitchChannel, twitchLanguage, kickLanguage,
   }),
   merge: (saved, current) => {
     const data = saved as Partial<Preferences> | undefined;
