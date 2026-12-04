@@ -6,6 +6,10 @@ Estudio local de voz para streamers. Lee el chat de Twitch y el simulador, aplic
 
 [Read the English README](README.en.md) · [Arquitectura](ARCHITECTURE.md) · [Hoja de ruta](ROADMAP.md) · [Instalación](docs/INSTALL.md)
 
+## Beta para Windows
+
+Descarga el archivo **Setup.exe** de [StreamVox 0.2.0 beta 1](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.1) para Windows 10/11 de 64 bits. La primera apertura necesita Internet para preparar los motores. [Guía para probar con Twitch y OBS](docs/WINDOWS.md).
+
 ## Prueba rápida
 
 1. Abre [la portada local](http://127.0.0.1:5173/) o [el estudio](http://127.0.0.1:5173/#studio).

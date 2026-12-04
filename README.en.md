@@ -6,6 +6,8 @@ A local voice studio for streamers. Get chat from Twitch or the labeled simulato
 
 [Spanish README](README.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Installation](docs/INSTALL.md)
 
+Download the [Windows 10/11 x64 beta installer](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.1) from GitHub Releases. The first launch downloads the speech engine dependencies. See the [Windows test guide](docs/WINDOWS.md).
+
 ## Run locally
 
 Install Node.js 22.12 or newer, then open a terminal in the project directory.

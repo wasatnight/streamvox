@@ -2,6 +2,7 @@
 from collections import OrderedDict
 from contextlib import contextmanager
 import hashlib
+import hmac
 import io
 import os
 from pathlib import Path
@@ -15,6 +16,7 @@ from uuid import UUID
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 import obs
 import twitch
@@ -35,10 +37,15 @@ piper = PiperModels(DATA / "piper")
 voice_apis = VoiceApis(DATA / "tts-apis.json")
 TOTAL = sum(size for size, _ in FILES.values())
 ORIGINS = {"http://127.0.0.1:5173", "http://localhost:5173", "http://tauri.localhost", "https://tauri.localhost", "tauri://localhost"}
+DESKTOP_WEB = os.getenv("STREAMVOX_WEB_DIST")
+DESKTOP_SESSION = os.getenv("STREAMVOX_DESKTOP_SESSION", "")
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 obs.bridge.configure_storage(DATA / "obs-link")
 app.include_router(obs.router)
 app.include_router(twitch.router)
+if DESKTOP_WEB:
+    ORIGINS.add("http://127.0.0.1:4783")
+    app.mount("/app", StaticFiles(directory=DESKTOP_WEB, html=True))
 app.add_middleware(CORSMiddleware, allow_origins=list(ORIGINS), allow_methods=["GET", "POST", "DELETE"], allow_headers=["Content-Type", "X-StreamVox"])
 lock = threading.Lock()
 job = {"downloading": False, "received": 0, "error": None}
@@ -57,9 +64,10 @@ async def local_boundary(request: Request, call_next):
     origin = request.headers.get("origin", "")
     callback = request.method == "GET" and request.url.path == "/v1/twitch/callback"
     source = request.url.path in {"/obs", "/obs.js", "/obs.css", "/obs/receiver"} or request.url.path.startswith("/obs/audio/")
+    studio_page = DESKTOP_WEB and request.method in {"GET", "HEAD"} and request.url.path.startswith("/app/")
     if host != "127.0.0.1:4783" and not (callback and host == "localhost:4783"):
         return JSONResponse({"detail": "local_only"}, 403)
-    if source:
+    if source or studio_page:
         if origin not in {"", "http://127.0.0.1:4783"}:
             return JSONResponse({"detail": "local_only"}, 403)
     elif not callback:
@@ -73,7 +81,20 @@ async def local_boundary(request: Request, call_next):
             return JSONResponse({"detail": "body_too_large"}, 413)
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
+    if studio_page:
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+            "object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+        )
+        response.headers["Referrer-Policy"] = "no-referrer"
     return response
+
+
+@app.get("/v1/desktop/ready", status_code=204)
+def desktop_ready(request: Request):
+    supplied = request.headers.get("x-streamvox-desktop", "").encode("utf-8")
+    if not DESKTOP_SESSION or not hmac.compare_digest(supplied, DESKTOP_SESSION.encode("utf-8")):
+        raise HTTPException(404)
 
 
 @contextmanager
