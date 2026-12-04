@@ -1,0 +1,30 @@
+# StreamVox by VoxTexto
+
+**FROM CHAT TO VOICE.** Your community has never sounded like this.
+
+A local voice studio for streamers. Phase 1 runs a labeled chat simulator, applies moderation and reads queued messages aloud with Kokoro or local browser voices. The Liquid Violet interface is available in Spanish and English.
+
+[Spanish README](README.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Installation](docs/INSTALL.md)
+
+## Run locally
+
+Install Node.js 22.12 or newer, then open a terminal in the project directory.
+
+```powershell
+npm ci
+npm run dev
+```
+
+Open the [local studio](http://127.0.0.1:5173/#studio). For Kokoro on Windows, use Python 3.12 and run these commands in a second terminal in the same directory:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r services/tts/requirements.txt
+.\.venv\Scripts\python.exe services/tts/streamvox.py
+```
+
+Install the optional Kokoro model in **Voice library**. Preview Dora in Spanish or Bella in English, then send a simulated message and select **Play queue**. Send `!discord` to see a moderation decision. Change the display language from the top bar.
+
+Twitch, Kick, TikTok LIVE, OBS, and Voice Lab are planned for later phases. The Tauri development host requires Rust, MSVC, and WebView2. The Windows installer is scheduled for Phase 6.
+
+Preferences stay on the device. Chat and audio stay in session memory. Code is licensed under [Apache-2.0](LICENSE). See the [third-party notices](THIRD_PARTY_NOTICES.md).

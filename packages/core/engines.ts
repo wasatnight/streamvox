@@ -1,0 +1,162 @@
+import type { EngineId, Playback, TTSEngine, Voice } from '../types';
+
+const endpoint = 'http://127.0.0.1:4783/v1';
+const origin = 'https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md';
+const catalog = [
+  ['ef_dora', 'Dora', 'es', 'es'], ['em_alex', 'Alex', 'es', 'es'], ['em_santa', 'Santa', 'es', 'es'],
+  ['af_bella', 'Bella', 'en', 'en-US'], ['am_michael', 'Michael', 'en', 'en-US'], ['bf_emma', 'Emma', 'en', 'en-GB'],
+] as const;
+
+export function kokoroVoices(installed: boolean): Voice[] {
+  return catalog.map(([id, name, language, locale]) => ({
+    id, name, language, locale, installed, engine: 'kokoro', license: 'Apache-2.0', origin, commercial: 'per-license',
+  }));
+}
+
+function localVoices() {
+  return window.speechSynthesis?.getVoices().filter(voice => voice.localService && /^(es|en)(-|$)/i.test(voice.lang)) ?? [];
+}
+export function browserVoices(): Voice[] {
+  return localVoices().map(voice => ({
+    id: voice.voiceURI, name: voice.name, language: voice.lang.toLowerCase().startsWith('en') ? 'en' : 'es',
+    locale: voice.lang, installed: true, engine: 'browser', license: null, origin: 'Web Speech API', commercial: 'unknown',
+  }));
+}
+
+export type ModelStatus = { installed: boolean; downloading: boolean; received: number; total: number; error: string | null };
+async function request(path: string, init?: RequestInit) {
+  const response = await fetch(endpoint + path, {
+    ...init, signal: init?.signal ?? AbortSignal.timeout(3000), credentials: 'omit',
+    headers: { ...init?.headers, 'X-StreamVox': 'local' },
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw Error(typeof body.detail === 'string' ? body.detail : 'request_failed');
+  }
+  return response;
+}
+export const model = {
+  async status(): Promise<ModelStatus> { return (await request('/status')).json(); },
+  async install() { await request('/model', { method: 'POST' }); },
+  async remove() { await request('/model', { method: 'DELETE' }); },
+};
+
+let context: AudioContext | undefined;
+let analyser: AnalyserNode | undefined;
+export const audioMeter = () => analyser;
+
+function completion() {
+  let settle = () => {};
+  const done = new Promise<void>(resolve => { settle = resolve; });
+  return { done, settle };
+}
+
+const browser: TTSEngine = {
+  async start({ text, voice, speed, volume }, signal) {
+    signal.throwIfAborted();
+    const native = localVoices().find(item => item.voiceURI === voice.id);
+    if (!native) throw Error('voice_unavailable');
+    const speech = window.speechSynthesis;
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.voice = native;
+    utterance.lang = native.lang;
+    utterance.volume = volume;
+    utterance.rate = speed;
+    let ended = false;
+    let cleanup = () => {};
+    const done = new Promise<void>((resolve, reject) => {
+      const finish = () => { ended = true; cleanup(); window.clearTimeout(timeout); };
+      const stop = () => { finish(); speech.cancel(); resolve(); };
+      const timeout = window.setTimeout(() => { stop(); }, 120_000);
+      cleanup = () => signal.removeEventListener('abort', stop);
+      signal.addEventListener('abort', stop, { once: true });
+      utterance.onend = () => { finish(); resolve(); };
+      utterance.onerror = event => {
+        finish();
+        if (signal.aborted || event.error === 'canceled' || event.error === 'interrupted') resolve();
+        else reject(Error('speech_failed'));
+      };
+      if (speech.paused) speech.resume();
+      speech.speak(utterance);
+    });
+    return {
+      done, pause: () => speech.pause(), resume: () => speech.resume(),
+      stop: () => { if (!ended) speech.cancel(); },
+      setVolume: () => {},
+    };
+  },
+};
+
+export function unlockAudio() {
+  if (!context) context = new AudioContext();
+  if (context.state === 'suspended') void context.resume().catch(() => {});
+}
+
+const kokoro: TTSEngine = {
+  async start({ text, voice, speed, volume, sink }, signal) {
+    unlockAudio();
+    const response = await request('/speech', {
+      method: 'POST', body: JSON.stringify({ text, voice: voice.id, speed }),
+      headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
+    });
+    const wav = await response.arrayBuffer();
+    signal.throwIfAborted();
+    const audioContext = context! as AudioContext & { setSinkId?(deviceId: string): Promise<void> };
+    const buffer = await audioContext.decodeAudioData(wav);
+    signal.throwIfAborted();
+    if (typeof audioContext.setSinkId === 'function') await audioContext.setSinkId(sink);
+    signal.throwIfAborted();
+
+    const meter = audioContext.createAnalyser();
+    meter.fftSize = 256;
+    const gain = audioContext.createGain();
+    gain.gain.value = volume;
+    gain.connect(meter);
+    meter.connect(audioContext.destination);
+    analyser = meter;
+    const { done, settle } = completion();
+    let node: AudioBufferSourceNode | undefined;
+    let elapsed = 0;
+    let started = 0;
+    let closed = false;
+    const detach = () => {
+      if (!node) return;
+      node.onended = null;
+      node.stop();
+      node.disconnect();
+      node = undefined;
+    };
+    const stop = () => {
+      if (closed) return;
+      closed = true;
+      detach();
+      gain.disconnect();
+      meter.disconnect();
+      if (analyser === meter) analyser = undefined;
+      signal.removeEventListener('abort', stop);
+      settle();
+    };
+    const resume = () => {
+      if (node || closed) return;
+      if (elapsed >= buffer.duration) { stop(); return; }
+      node = audioContext.createBufferSource();
+      node.buffer = buffer;
+      node.connect(gain);
+      node.onended = stop;
+      started = audioContext.currentTime;
+      node.start(0, elapsed);
+    };
+    signal.addEventListener('abort', stop, { once: true });
+    resume();
+    return {
+      done, stop, resume,
+      pause: () => {
+        if (!node) return;
+        elapsed += audioContext.currentTime - started;
+        detach();
+      },
+      setVolume: value => { gain.gain.value = value; },
+    };
+  },
+};
+export const engines: Record<EngineId, TTSEngine> = { browser, kokoro };

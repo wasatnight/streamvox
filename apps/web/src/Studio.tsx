@@ -1,0 +1,150 @@
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import {
+  Activity, ArrowDownLeft, ArrowLeft, AudioLines, ChevronRight, Headphones, LayoutDashboard, ListMusic, Maximize2,
+  MessageSquare, Minimize2, Radio, Send, Settings2, ShieldCheck, Square, Trash2, X,
+} from 'lucide-react';
+import { Brand, LiquidArt } from '../../../packages/ui/Brand';
+import { platforms, roles } from '../../../packages/core/moderation';
+import { simulate } from '../../../packages/connectors';
+import type { Language, Platform, Role } from '../../../packages/types';
+import { platformName, reasonText, useCopy } from './i18n';
+import { useStudio } from './store';
+import { Locale, PageTitle, Player } from './Shared';
+import { Library, VoiceStudio } from './Voices';
+import { Moderation, Settings } from './Preferences';
+
+export const sections = ['dashboard', 'voices', 'voice-studio', 'moderation', 'settings', 'integrations'] as const;
+export type Section = typeof sections[number];
+const route = (section: Section) => section === 'dashboard' ? '#studio' : '#studio/' + section;
+
+export function Studio({ section }: { section: Section }) {
+  const t = useCopy();
+  const { compact, prefs, modelStatus, browser } = useStudio();
+  const nav = [
+    { id: 'dashboard', name: t('Panel de control', 'Dashboard'), icon: LayoutDashboard },
+    { id: 'voices', name: t('Biblioteca de voces', 'Voice library'), icon: Headphones },
+    { id: 'voice-studio', name: 'Voice Studio', icon: AudioLines },
+    { id: 'moderation', name: t('Moderación', 'Moderation'), icon: ShieldCheck },
+    { id: 'settings', name: t('Ajustes y perfiles', 'Settings & profiles'), icon: Settings2 },
+    { id: 'integrations', name: t('Integraciones', 'Integrations'), icon: Radio },
+  ] as const;
+  const pane = {
+    dashboard: <Dashboard />, voices: <Library />, 'voice-studio': <VoiceStudio />,
+    moderation: <Moderation />, settings: <Settings />, integrations: <Integrations />,
+  }[section];
+
+  return <div className={'studio-shell' + (compact ? ' compact' : '')}>
+    <aside className="sidebar">
+      <a className="brand-home" href="#" aria-label={t('Volver a la portada de StreamVox', 'Back to the StreamVox home page')}><Brand /></a>
+      <nav aria-label={t('Estudio', 'Studio')}>
+        {nav.map(({ id, name, icon: Icon }) => <a href={route(id)} key={id} aria-current={section === id ? 'page' : undefined}><Icon size={19} /><span>{name}</span></a>)}
+      </nav>
+      <div className="sidebar-footer"><span className="side-status"><Activity size={15} />{modelStatus?.installed || browser.length ? t('Voz disponible', 'Voice available') : t('Configurar voz', 'Set up voice')}</span>
+        <a href="#" className="back"><ArrowLeft size={15} />{t('Portada', 'Home')}</a></div>
+    </aside>
+    <div className="studio-body">
+      <header className="studio-top"><span><Radio size={16} />{t('Estudio local', 'Local studio')}<ChevronRight size={13} className="breadcrumb-detail" /><span className="breadcrumb-detail">{nav.find(item => item.id === section)?.name}</span></span>
+        <div><button className="icon" aria-label={t('Modo compacto', 'Compact mode')} title={t('Modo compacto', 'Compact mode')} aria-pressed={compact} onClick={() => prefs({ compact: !compact })}>{compact ? <Maximize2 size={17} /> : <Minimize2 size={17} />}</button><Locale /></div>
+      </header>
+      <main className="studio-main" id="studio-main">{pane}</main>
+    </div>
+    <Player />
+  </div>;
+}
+
+function Dashboard() {
+  const t = useCopy();
+  const s = useStudio();
+  const blocked = s.chat.filter(item => item.reason).length;
+  const available = (s.modelStatus?.installed ? 6 : 0) + s.browser.length;
+  return <>
+    <section className="studio-hero">
+      <LiquidArt paused />
+      <div><h1>{t('Panel de control', 'Dashboard')}</h1><p>{t('Prueba cómo suena tu chat y ajusta qué mensajes llegan a la cola.', 'Hear how your chat sounds and choose which messages go to the queue.')}</p></div>
+      <span className={'status-badge ' + (s.simulating ? 'on' : '')}><span className="status-dot" />{s.simulating ? t('Simulador en marcha', 'Simulator running') : t('Simulador manual', 'Manual simulator')}</span>
+    </section>
+    <div className="meters" aria-label={t('Actividad de sesión', 'Session activity')}>
+      <div><MessageSquare size={18} /><span>{t('Mensajes recientes', 'Recent messages')}</span><strong>{s.chat.length}</strong></div>
+      <div><ShieldCheck size={18} /><span>{t('Bloqueados', 'Blocked')}</span><strong>{blocked}</strong></div>
+      <div><AudioLines size={19} /><span>{t('Voces disponibles', 'Voices available')}</span><strong>{available}</strong></div>
+    </div>
+    <div className="dashboard-grid"><Chat /><Queue /></div>
+  </>;
+}
+
+function Chat() {
+  const t = useCopy();
+  const { chat, receive, simulate: cycle, simulating, language } = useStudio();
+  const [form, update] = useState({ text: '', user: '', platform: 'twitch' as Platform, language: '' as Language | '', role: 'viewer' as Role, priority: false });
+  const roleNames = { viewer: t('Espectador', 'Viewer'), subscriber: t('Suscriptor', 'Subscriber'), mod: t('Moderador', 'Moderator') };
+  const send = (event: FormEvent) => {
+    event.preventDefault();
+    if (!form.text.trim()) return;
+    receive(simulate(form.text, form.user, form.platform, form.language || language, form.role, form.priority));
+    update({ ...form, text: '' });
+  };
+  return <section className="panel chat-panel" aria-labelledby="chat-title">
+    <header className="panel-heading"><div><h2 id="chat-title"><MessageSquare size={20} />{t('Chat simulado', 'Simulated chat')}</h2><p>{t('Envía tus mensajes o genera una muestra.', 'Send your own messages or generate a sample.')}</p></div>
+      <button className="button secondary small-button" onClick={cycle}>{simulating ? <Square size={14} /> : <Radio size={15} />}{simulating ? t('Detener', 'Stop') : t('Generar chat', 'Generate chat')}</button></header>
+    <div className="chat-feed" role="log" aria-label={t('Mensajes del simulador', 'Simulator messages')}>
+      {!chat.length ? <div className="empty"><MessageSquare size={28} /><strong>{t('Esperando el primer mensaje', 'Waiting for the first message')}</strong><p>{t('Escribe abajo para probar tu regla de voz.', 'Type below to try your voice rules.')}</p></div> :
+        <ul className="feed-list">{[...chat].reverse().map(({ message, reason, speech }) => <li key={message.id} className={reason ? 'blocked' : ''}>
+          <span className={'avatar ' + message.platform} aria-hidden="true">{message.user.slice(0, 2).toUpperCase()}</span>
+          <div className="utterance"><strong>{message.user}</strong><small>{platformName[message.platform]} · {message.language.toUpperCase()}</small>
+            <p>{message.text}</p>{reason ? <span className="decision"><ShieldCheck size={13} />{reasonText(reason, t)}</span> :
+              speech !== message.text && <span className="decision"><AudioLines size={13} />{speech}</span>}</div>
+        </li>)}</ul>}
+    </div>
+    <form className="chat-form" onSubmit={send}>
+      <div className="compose"><input aria-label={t('Mensaje de chat', 'Chat message')} placeholder={t('Escribe un mensaje simulado…', 'Write a simulated message…')} maxLength={500} required value={form.text} onChange={event => update({ ...form, text: event.target.value })} />
+        <button type="submit" className="icon play" aria-label={t('Enviar mensaje', 'Send message')} disabled={!form.text.trim()}><Send size={18} /></button></div>
+      <details><summary>{t('Plataforma, usuario e idioma', 'Platform, user and language')}</summary>
+        <div className="compose-settings">
+          <label>{t('Usuario', 'User')}<input value={form.user} maxLength={32} placeholder={t('Invitado', 'Guest')} onChange={event => update({ ...form, user: event.target.value })} /></label>
+          <label>{t('Fuente simulada', 'Simulated source')}<select value={form.platform} onChange={event => update({ ...form, platform: event.target.value as Platform })}>
+            {platforms.map(platform => <option value={platform} key={platform}>{platformName[platform]}</option>)}</select></label>
+          <label>{t('Idioma del mensaje', 'Message language')}<select value={form.language || language} onChange={event => update({ ...form, language: event.target.value as Language })}>
+            <option value="es">Español</option><option value="en">English</option></select></label>
+          <label>{t('Rol', 'Role')}<select value={form.role} onChange={event => update({ ...form, role: event.target.value as Role })}>{roles.map(role => <option value={role} key={role}>{roleNames[role]}</option>)}</select></label>
+          <label className="checkbox"><input type="checkbox" checked={form.priority} onChange={event => update({ ...form, priority: event.target.checked })} />{t('Evento destacado', 'Highlighted event')}</label>
+        </div>
+      </details>
+    </form>
+  </section>;
+}
+
+function Queue() {
+  const t = useCopy();
+  const s = useStudio();
+  return <section className="panel queue-panel" aria-labelledby="queue-title">
+    <header className="panel-heading"><div><h2 id="queue-title"><ListMusic size={21} />{t('Cola de voz', 'Voice queue')}</h2><p>{s.queue.length} / {s.limit} {t('en espera', 'waiting')}</p></div>
+      <button className="icon" aria-label={t('Vaciar cola', 'Clear queue')} title={t('Vaciar cola', 'Clear queue')} disabled={!s.queue.length} onClick={s.clear}><Trash2 size={18} /></button></header>
+    <div className="queue-auto"><label className="checkbox"><input type="checkbox" checked={s.auto} disabled={s.muted} onChange={event => s.setAuto(event.target.checked)} />{t('Reproducción automática', 'Autoplay')}</label></div>
+    {s.queue.length ? <ol className="queue-list">{s.queue.map(({ message, text }) => <li key={message.id}>
+      <span><strong>{message.user}</strong><small>{text}</small></span>
+      <button className="icon small" aria-label={t('Quitar mensaje de ', 'Remove message by ') + message.user} onClick={() => s.remove(message.id)}><X size={17} /></button></li>)}</ol> :
+      <div className="empty"><ListMusic size={28} /><strong>{t('La cola está vacía', 'Queue is empty')}</strong><p>{t('Los mensajes que pasen la moderación aparecerán aquí.', 'Messages that pass moderation will appear here.')}</p></div>}
+    <div className="panel-footer"><a className="text-link" href="#studio/moderation"><ShieldCheck size={16} />{t('Editar filtros', 'Edit filters')}</a>
+      <a className="text-link" href="#studio/voices"><ArrowDownLeft size={16} />{t('Elegir voz', 'Pick a voice')}</a></div>
+  </section>;
+}
+
+function Integrations() {
+  const t = useCopy();
+  const { modelStatus, browser, latency } = useStudio();
+  return <>
+    <PageTitle title={t('Integraciones y diagnóstico', 'Integrations and diagnostics')} description={t('Estado del entorno local y próximas integraciones.', 'Local environment status and planned integrations.')} />
+    <section className="panel rows-panel"><h2>{t('Estado local', 'Local status')}</h2>
+      <dl className="data-list">
+        <div><dt>Kokoro</dt><dd>{modelStatus?.installed ? t('Modelo instalado', 'Model installed') : modelStatus ? t('Servicio activo · modelo pendiente', 'Service online · model pending') : t('Servicio sin iniciar', 'Service offline')}</dd></div>
+        <div><dt>Web Speech</dt><dd>{browser.length} {t('voces locales ES/EN', 'local ES/EN voices')}</dd></div>
+        <div><dt>{t('Preparación hasta reproducción', 'Preparation to playback')}</dt><dd>{latency === null ? t('Sin medición de Kokoro', 'No Kokoro measurement') : latency + ' ms'}</dd></div>
+      </dl>
+    </section>
+    <section className="panel rows-panel"><h2>{t('Hoja de ruta', 'Roadmap')}</h2>
+      <dl className="data-list">{[['Twitch / OBS', 2], ['Kick', 3], ['TikTok LIVE', 4], ['Voice Lab', 5]].map(([name, phase]) =>
+        <div key={name}><dt>{name}</dt><dd>{t('Previsto · Fase ', 'Planned · Phase ')}{phase}</dd></div>)}</dl>
+    </section>
+  </>;
+}

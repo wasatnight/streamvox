@@ -1,0 +1,17 @@
+{
+  "name":"streamvox-by-voxtexto",
+  "version":"0.1.0",
+  "private":true,
+  "type":"module",
+  "license":"Apache-2.0",
+  "engines":{"node":">=22.12"},
+  "scripts":{
+    "dev":"vite",
+    "build":"tsc --noEmit && vite build",
+    "test":"vitest run",
+    "test:e2e":"playwright test",
+    "desktop:dev":"cd apps/desktop && tauri dev"
+  },
+  "dependencies":{"lucide-react":"^0.468.0","motion":"^12.23.26","react":"^19.2.0","react-dom":"^19.2.0","zustand":"^5.0.9"},
+  "devDependencies":{"@axe-core/playwright":"^4.11.0","@playwright/test":"^1.57.0","@tauri-apps/cli":"^2.9.6","@types/node":"^24.0.0","@types/react":"^19.2.0","@types/react-dom":"^19.2.0","@vitejs/plugin-react":"^5.1.0","typescript":"~5.9.3","vite":"^7.2.0","vitest":"^4.0.0"}
+}
