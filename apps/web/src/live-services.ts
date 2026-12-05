@@ -1,14 +1,24 @@
 import { useEffect } from 'react';
 import { twitch } from '../../../packages/connectors/twitch';
 import { kick } from '../../../packages/connectors/kick';
+import { tiktok } from '../../../packages/connectors/tiktok';
+import type { ChatMessage } from '../../../packages/types';
 import { obs } from '../../../packages/core/obs';
 import { useStudio } from './store';
 
 export function useLiveServices(enabled: boolean) {
+  const tiktokExperimental = useStudio(state => state.tiktokExperimental);
+  useTwitchAndObs(enabled);
+  useChatFeed(enabled, 'kick', kick.status);
+  useChatFeed(enabled && tiktokExperimental, 'tiktok', tiktok.status);
+}
+
+type Cursor = { after: number; epoch: string };
+function useTwitchAndObs(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
     let mounted = true;
-    let cursor: { after: number; epoch: string } | undefined;
+    let cursor: Cursor | undefined;
     let timer: ReturnType<typeof setTimeout>;
     const poll = async () => {
       const [twitchResult, obsResult] = await Promise.allSettled([twitch.status(cursor), obs.status()]);
@@ -29,25 +39,29 @@ export function useLiveServices(enabled: boolean) {
     void poll();
     return () => { mounted = false; clearTimeout(timer); };
   }, [enabled]);
+}
 
+function useChatFeed<T extends { epoch: string; cursor: number; events: ChatMessage[]; state: string }>(
+  enabled: boolean, platform: 'kick' | 'tiktok', status: (cursor?: Cursor) => Promise<T>,
+) {
   useEffect(() => {
     if (!enabled) return;
     let mounted = true;
-    let cursor: { after: number; epoch: string } | undefined;
+    let cursor: Cursor | undefined;
     let timer: ReturnType<typeof setTimeout>;
     const poll = async () => {
-      const result = await kick.status(cursor).catch(() => null);
+      const result = await status(cursor).catch(() => null);
       if (!mounted) return;
       const current = useStudio.getState();
       if (result) {
         const { epoch, cursor: after, events, ...connection } = result;
         cursor = { after, epoch };
-        if (JSON.stringify(current.kick) !== JSON.stringify(connection)) useStudio.setState({ kick: connection });
+        if (JSON.stringify(current[platform]) !== JSON.stringify(connection)) useStudio.setState({ [platform]: connection });
         for (const event of events) current.receive(event);
-      } else if (current.kick) useStudio.setState({ kick: null });
+      } else if (current[platform]) useStudio.setState({ [platform]: null });
       timer = setTimeout(poll, result?.state === 'connected' ? 480 : 1600);
     };
     void poll();
     return () => { mounted = false; clearTimeout(timer); };
-  }, [enabled]);
+  }, [enabled, platform, status]);
 }

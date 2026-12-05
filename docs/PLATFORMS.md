@@ -19,7 +19,7 @@ Las reglas de moderación y asignaciones de voz por plataforma se ajustan en el 
 
 ## Colores y voces del chat
 
-El nombre y el avatar de cada cuenta tienen un color estable en el chat. Los iconos junto al nombre indican si el mensaje llegó de Twitch o Kick. OBS muestra el mismo color e icono cuando se lee el mensaje.
+El nombre, el avatar y el fondo de los mensajes de cada cuenta comparten un color durante la sesión. Los iconos junto al nombre indican si el mensaje llegó de Twitch o Kick. OBS muestra el color del autor y el icono cuando se lee el mensaje.
 
 En **Panel de control → Cola de voz → Voz del chat**, elige **Una voz configurada** o **Todas en orden aleatorio**. El modo aleatorio recorre las voces instaladas del idioma del mensaje que puedan sonar por la salida seleccionada. Las asignaciones de **Voice Studio** tienen prioridad. El modo se guarda en las preferencias y al crear un perfil.
 
@@ -35,6 +35,12 @@ En **Panel de control → Cola de voz → Voz del chat**, elige **Una voz config
 
 Puedes generar una URL de **Solo audio** que mantiene la señal y oculta el recuadro. La URL sirve para una fuente activa al mismo tiempo y se conserva al reiniciar el servicio. Si la compartiste, pulsa **Renovar URL** y reemplázala en OBS. La onda muestra la señal de la locución y el texto completo aparece mientras se reproduce. [Fuente de navegador de OBS](https://obsproject.com/kb/browser-source)
 
-## Próximas fases
+## Probar TikTok LIVE con TikFinity
 
-- TikTok LIVE · Fase 4. Evaluación de vías oficiales y del proyecto [TikTokLive](https://github.com/isaackogan/TikTokLive).
+1. Abre [TikFinity Desktop](https://tikfinity.zerody.one/) en la PC donde usas StreamVox. Configura tu cuenta y conecta el directo desde TikFinity.
+2. En **Integraciones → TikTok LIVE**, marca **Habilitar TikTok LIVE experimental**, elige el idioma y pulsa **Conectar a TikFinity**.
+3. Envía un comentario al directo. Comprueba que aparezca en **Chat del estudio** con la etiqueta TikTok LIVE y que pase por los filtros y la cola de voz. **Conectado a TikFinity** indica que StreamVox abrió el enlace local. El primer comentario confirma la recepción desde el directo.
+
+StreamVox lee la [API local documentada por TikFinity](https://tikfinity.zerody.one/tiktok/dapi), en el puerto 21213 de la misma PC. Lee solo comentarios y mantiene los eventos recientes en memoria. La cuenta y el directo se gestionan desde TikFinity. Cuando el proveedor se cierra, el conector reintenta hasta que selecciones **Desconectar TikTok LIVE**.
+
+El [catálogo público de TikTok](https://developers.tiktok.com/) y la [lista pública de eventos](https://developers.tiktok.com/docs/en/webhooks-events) revisados no documentan una suscripción general a comentarios LIVE. [TikTokLive](https://github.com/isaackogan/TikTokLive) y [TikTok-Live-Connector](https://github.com/zerodytrash/TikTok-Live-Connector) documentan clientes de terceros para el servicio interno de TikTok. StreamVox consume la interfaz local de TikFinity. La prueba con un directo real queda pendiente.

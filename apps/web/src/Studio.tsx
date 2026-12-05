@@ -16,7 +16,7 @@ import { Locale, PageTitle, Player } from './Shared';
 import { PlatformMark } from './PlatformMark';
 import { Library, VoiceStudio } from './Voices';
 import { Moderation, Settings } from './Preferences';
-import { KickPanel, ObsPanel, TwitchPanel } from './LiveIntegrations';
+import { KickPanel, ObsPanel, TikTokPanel, TwitchPanel } from './LiveIntegrations';
 
 export const sections = ['dashboard', 'voices', 'voice-studio', 'moderation', 'settings', 'integrations'] as const;
 export type Section = typeof sections[number];
@@ -78,13 +78,15 @@ function Dashboard() {
     ...(s.twitch?.state === 'connected' ? [{ platform: 'Twitch', name: s.twitch.channel }] : []),
     ...(s.kick?.state === 'connected' ? [{ platform: 'Kick', name: s.kick.channel }] : []),
   ];
+  const tiktokConnected = s.tiktok?.state === 'connected';
   return <>
     <section className="studio-hero">
       <LiquidArt paused />
       <div><h1>{t('Panel de control', 'Dashboard')}</h1><p>{t('Prueba cómo suena tu chat y ajusta qué mensajes llegan a la cola.', 'Hear how your chat sounds and choose which messages go to the queue.')}</p></div>
       <div className="studio-sources">
         {channels.map(channel => <span className="status-badge on" key={channel.platform}><span className="status-dot" />{channel.platform} · #{channel.name}</span>)}
-        {(!channels.length || s.simulating) && <span className={'status-badge ' + (s.simulating ? 'on' : '')}>
+        {tiktokConnected && <span className="status-badge on"><span className="status-dot" />TikTok LIVE · TikFinity</span>}
+        {((!channels.length && !tiktokConnected) || s.simulating) && <span className={'status-badge ' + (s.simulating ? 'on' : '')}>
           <span className="status-dot" />{s.simulating ? t('Simulador en marcha', 'Simulator running') : t('Simulador manual', 'Manual simulator')}
         </span>}
       </div>
@@ -111,9 +113,10 @@ function Chat() {
     update({ ...form, text: '' });
   };
   return <section className="panel chat-panel" aria-labelledby="chat-title">
-    <header className="panel-heading"><div><h2 id="chat-title"><MessageSquare size={20} />{t('Chat del estudio', 'Studio chat')}</h2><p>{t('Recibe Twitch y Kick o prueba el simulador.', 'Receive Twitch and Kick chat or try the simulator.')}</p></div>
+    <header className="panel-heading"><div><h2 id="chat-title"><MessageSquare size={20} />{t('Chat del estudio', 'Studio chat')}</h2>
+      <p>{t('Recibe el chat en directo o prueba el simulador.', 'Receive live chat or try the simulator.')}</p></div>
       <button className="button secondary small-button" onClick={cycle}>{simulating ? <Square size={14} /> : <Radio size={15} />}{simulating ? t('Detener', 'Stop') : t('Generar chat', 'Generate chat')}</button></header>
-    <div className="chat-feed" role="log" aria-label={t('Mensajes del estudio', 'Studio messages')}>
+    <div className="chat-feed" role="log" aria-label={t('Mensajes del estudio', 'Studio messages')} tabIndex={chat.length ? 0 : undefined}>
       {!chat.length ? <div className="empty"><MessageSquare size={28} /><strong>{t('Esperando el primer mensaje', 'Waiting for the first message')}</strong><p>{t('Escribe abajo para probar tu regla de voz.', 'Type below to try your voice rules.')}</p></div> :
         <ul className="feed-list">{[...chat].reverse().map(({ message, authorColor, reason, speech }) => <li key={message.id} className={reason ? 'blocked' : ''}
           style={{ '--chat-author': authorColor } as CSSProperties}>
@@ -122,7 +125,7 @@ function Chat() {
             <span className="chat-author"><PlatformMark platform={message.platform} /><strong>{message.user}</strong></span>
             <small>{message.source === 'simulator' ? t('Simulador', 'Simulator') + ' · ' : ''}{platformName[message.platform]} · {message.language.toUpperCase()}</small>
           </div>
-            <p>{message.text}</p>{reason ? <span className="decision"><ShieldCheck size={13} />{reasonText(reason, t)}</span> :
+            <p className="chat-message">{message.text}</p>{reason ? <span className="decision"><ShieldCheck size={13} />{reasonText(reason, t)}</span> :
               speech !== message.text && <span className="decision"><AudioLines size={13} />{speech}</span>}</div>
         </li>)}</ul>}
     </div>
@@ -179,6 +182,7 @@ function Integrations() {
     <PageTitle title={t('Integraciones y diagnóstico', 'Integrations and diagnostics')} description={t('Conecta tu chat y configura la salida de voz para el directo.', 'Connect your chat and set up the voice output for your stream.')} />
     <TwitchPanel />
     <KickPanel />
+    <TikTokPanel />
     <ObsPanel />
     <section className="panel rows-panel"><h2>{t('Estado local', 'Local status')}</h2>
       <dl className="data-list">
@@ -189,7 +193,7 @@ function Integrations() {
       </dl>
     </section>
     <section className="panel rows-panel"><h2>{t('Hoja de ruta', 'Roadmap')}</h2>
-      <dl className="data-list">{[['TikTok LIVE', 4], ['Voice Lab', 5]].map(([name, phase]) =>
+      <dl className="data-list">{[['Voice Lab', 5]].map(([name, phase]) =>
         <div key={name}><dt>{name}</dt><dd>{t('Previsto · Fase ', 'Planned · Phase ')}{phase}</dd></div>)}</dl>
     </section>
   </>;

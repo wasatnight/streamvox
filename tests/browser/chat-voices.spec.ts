@@ -67,6 +67,11 @@ test('shows stable author colors and platform marks, then rotates through the qu
   expect(luna).toEqual([luna[0], luna[0]]);
   expect(mar).toEqual([mar[0], mar[0]]);
   expect(luna[0]).not.toBe(mar[0]);
+  const backgrounds = await feed.locator('.chat-message').evaluateAll(nodes => nodes.map(node => getComputedStyle(node).backgroundColor));
+  expect(backgrounds[0]).toBe(backgrounds[2]);
+  expect(backgrounds[1]).toBe(backgrounds[3]);
+  expect(backgrounds[0]).not.toBe(backgrounds[1]);
+  expect(backgrounds.every(color => color !== 'rgba(0, 0, 0, 0)')).toBe(true);
   for (const platform of ['twitch', 'kick']) {
     const marks = feed.locator('img[data-platform="' + platform + '"]');
     await expect(marks).toHaveCount(2);

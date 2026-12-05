@@ -24,8 +24,9 @@
 
 ## Fase 4 · TikTok LIVE
 
-- [ ] Validar opciones oficiales y condiciones de uso.
-- [ ] Mantener cualquier adaptador experimental detrás de una bandera.
+- [x] Revisar el catálogo público de TikTok para desarrolladores y los conectores de terceros.
+- [x] Integrar el flujo local de TikFinity detrás de una opción experimental y comprobar su contrato con eventos de prueba.
+- [ ] Validar la compatibilidad y recepción durante un TikTok LIVE real.
 
 ## Fase 5 · Voice Lab
 

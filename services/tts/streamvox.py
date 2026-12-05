@@ -20,6 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 import kick_relay
 import obs
+import tikfinity
 import twitch
 from piper_models import PiperModels, available as piper_available
 from voice_apis import LocalVoice, VoiceApis
@@ -45,6 +46,7 @@ obs.bridge.configure_storage(DATA / "obs-link")
 app.include_router(obs.router)
 app.include_router(twitch.router)
 app.include_router(kick_relay.router)
+app.include_router(tikfinity.router)
 if DESKTOP_WEB:
     ORIGINS.add("http://127.0.0.1:4783")
     app.mount("/app", StaticFiles(directory=DESKTOP_WEB, html=True))

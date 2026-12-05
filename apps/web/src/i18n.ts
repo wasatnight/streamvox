@@ -57,6 +57,7 @@ const issues: Record<string, [string, string]> = {
   kick_relay_response: ['El gateway de Kick devolvió una respuesta incompatible.', 'The Kick gateway returned an incompatible response.'],
   kick_session_limit: ['El gateway de Kick alcanzó su límite de conexiones. Cierra una sesión y vuelve a intentarlo.', 'The Kick gateway reached its connection limit. Close a session and try again.'],
   kick_subscription: ['El gateway no pudo comprobar la suscripción en Kick. Revisa el canal, las credenciales y el webhook.', 'The gateway could not check the Kick subscription. Check the channel, credentials, and webhook.'],
+  tikfinity_unavailable: ['Abre TikFinity Desktop en esta PC y conecta tu directo. StreamVox volverá a intentarlo.', 'Open TikFinity Desktop on this PC and connect your stream. StreamVox will retry.'],
   no_voice: ['Activa Kokoro o instala una voz local para este idioma.', 'Enable Kokoro or install a local voice for this language.'],
   voice_unavailable: ['La voz del dispositivo ya no está disponible.', 'The device voice is no longer available.'],
   muted: ['Desactiva el silencio de emergencia para escuchar.', 'Turn off emergency mute to listen.'],

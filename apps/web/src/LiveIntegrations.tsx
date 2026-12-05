@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowUpRight, AudioLines, ClipboardCopy, MessageSquare, Radio, RefreshCw, Twitch } from 'lucide-react';
 import { twitch } from '../../../packages/connectors/twitch';
 import { kick } from '../../../packages/connectors/kick';
+import { tiktok } from '../../../packages/connectors/tiktok';
 import { obs } from '../../../packages/core/obs';
 import { supportsObs } from '../../../packages/core/voice-catalog';
 import { displayLanguage, errorText, useCopy } from './i18n';
@@ -122,6 +123,62 @@ export function KickPanel() {
         <a href="https://github.com/KickEngineering/KickDevDocs/blob/main/events/introduction.md" target="_blank" rel="noreferrer">
           {t('Guía oficial de webhooks de Kick', 'Official Kick webhook guide')}
         </a>
+      </details>
+      {(error || connection?.error) && <p role="status" className="form-error">{errorText(error || connection?.error || '', t)}</p>}
+    </div>
+  </section>;
+}
+
+export function TikTokPanel() {
+  const t = useCopy();
+  const s = useStudio();
+  const connection = s.tiktok;
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const active = Boolean(connection && connection.state !== 'idle');
+  const connected = connection?.state === 'connected';
+  const labels = {
+    idle: t('Sin conectar', 'Disconnected'), connecting: t('Buscando TikFinity…', 'Looking for TikFinity…'),
+    connected: t('Conectado a TikFinity', 'Connected to TikFinity'),
+    reconnecting: t('Esperando TikFinity', 'Waiting for TikFinity'),
+  };
+  async function toggle() {
+    setPending(true);
+    setError('');
+    try {
+      if (active) {
+        await tiktok.disconnect();
+        useStudio.setState({ tiktok: { state: 'idle', error: null } });
+      } else {
+        const { state, error } = await tiktok.connect(s.tiktokLanguage);
+        useStudio.setState({ tiktok: { state, error } });
+      }
+    } catch (error) { setError(error instanceof Error ? error.message : 'request_failed'); }
+    finally { setPending(false); }
+  }
+  return <section className="panel live-panel" aria-labelledby="tiktok-title">
+    <header><span className="track-icon"><MessageSquare size={23} /></span><div><h2 id="tiktok-title">TikTok LIVE</h2>
+      <p>{t('Recibe comentarios desde TikFinity en esta PC.', 'Receive comments from TikFinity on this PC.')}</p></div>
+      <span className={'status-badge ' + (connected ? 'on' : '')} role="status"><span className="status-dot" />
+        {s.tiktokExperimental ? (connection ? labels[connection.state] : t('Comprobando servicio local…', 'Checking local service…')) : t('Modo experimental desactivado', 'Experimental mode off')}
+      </span></header>
+    <div className="live-fields">
+      <label className="checkbox experimental-toggle"><input type="checkbox" checked={s.tiktokExperimental} disabled={active || pending}
+        onChange={event => { s.prefs({ tiktokExperimental: event.target.checked }); setError(''); }} />
+        {t('Habilitar TikTok LIVE experimental', 'Enable experimental TikTok LIVE')}</label>
+      {s.tiktokExperimental && <>
+        <label>{t('Idioma de TikTok LIVE', 'TikTok LIVE chat language')}
+          <select value={s.tiktokLanguage} onChange={event => s.prefs({ tiktokLanguage: event.target.value })} disabled={active || pending}>
+            {chatLanguages(s, s.tiktokLanguage).map(code => <option key={code} value={code}>{displayLanguage(code, s.language)}</option>)}
+          </select></label>
+        <div className="live-actions"><button type="button" className={'button ' + (active ? 'secondary' : 'primary')} disabled={pending || !connection} onClick={() => void toggle()}>
+          {active ? t('Desconectar TikTok LIVE', 'Disconnect TikTok LIVE') : t('Conectar a TikFinity', 'Connect to TikFinity')}
+        </button></div>
+      </>}
+      <details className="live-help"><summary>{t('Preparar TikFinity', 'Set up TikFinity')}</summary>
+        <p>{t('Abre TikFinity Desktop en esta PC, configura tu cuenta allí y conecta tu directo. Después vuelve a StreamVox y pulsa Conectar a TikFinity.',
+          'Open TikFinity Desktop on this PC, set up your account there, and connect your stream. Then return to StreamVox and select Connect to TikFinity.')}</p>
+        <a href="https://tikfinity.zerody.one/" target="_blank" rel="noreferrer">{t('Abrir TikFinity', 'Open TikFinity')}</a>
       </details>
       {(error || connection?.error) && <p role="status" className="form-error">{errorText(error || connection?.error || '', t)}</p>}
     </div>

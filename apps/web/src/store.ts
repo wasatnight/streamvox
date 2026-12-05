@@ -13,6 +13,7 @@ import { canUseInChat, supportsObs, voiceCatalog } from '../../../packages/core/
 import type { ObsStatus } from '../../../packages/core/obs';
 import type { TwitchConnection } from '../../../packages/connectors/twitch';
 import type { KickConnection } from '../../../packages/connectors/kick';
+import type { TikTokConnection } from '../../../packages/connectors/tiktok';
 import { audioMeter } from '../../../packages/core/engines';
 import type { ChatMessage, EngineId, Language, OutputRoute, Platform, Playback, Voice } from '../../../packages/types';
 
@@ -24,6 +25,7 @@ type Preferences = {
   profiles: Profile[]; sink: string; routes: VoiceRoute[]; output: OutputRoute; obsVolume: number;
   twitchClientId: string; twitchChannel: string; twitchLanguage: string;
   kickLanguage: string;
+  tiktokLanguage: string; tiktokExperimental: boolean;
 };
 type Track = { text: string; title: string; language: string; voice?: Voice; source?: string; sample?: boolean; platform?: Platform; authorColor?: string };
 type Status = 'idle' | 'loading' | 'playing' | 'paused';
@@ -33,6 +35,7 @@ type Store = Preferences & {
   browser: Voice[]; catalog: Voice[] | null; modelStatus: ModelStatus | null; error: string; latency: number | null;
   twitch: Omit<TwitchConnection, 'events' | 'epoch' | 'cursor'> | null;
   kick: Omit<KickConnection, 'events' | 'epoch' | 'cursor'> | null;
+  tiktok: Omit<TikTokConnection, 'events' | 'epoch' | 'cursor'> | null;
   obs: Pick<ObsStatus, 'enabled' | 'attached'> | null;
   prefs: (partial: Partial<Preferences>) => void; receive: (message: ChatMessage) => void;
   remove: (id: string) => void; clear: () => void; expire: () => void; setAuto: (active: boolean) => void;
@@ -125,7 +128,7 @@ export const useStudio = create<Store>()(persist((set, get) => {
       return;
     }
     set({ queue });
-    const source = { twitch: 'Twitch', kick: 'Kick', simulator: state.language === 'es' ? 'Simulador' : 'Simulator' };
+    const source = { twitch: 'Twitch', kick: 'Kick', tiktok: 'TikTok LIVE', simulator: state.language === 'es' ? 'Simulador' : 'Simulator' };
     void start({ text: item.text, title: user, language, voice, source: source[item.message.source],
       platform, authorColor: item.authorColor ?? chatAuthorColor(item.message) }, item);
   }
@@ -135,6 +138,7 @@ export const useStudio = create<Store>()(persist((set, get) => {
     speed: 1, volume: 0.85, limit: 20, expiry: 45, priority: true, compact: false, profiles: [], sink: '', routes: [], output: 'desktop', obsVolume: 0.85,
     twitchClientId: '', twitchChannel: '', twitchLanguage: 'es', twitch: null, obs: null,
     kickLanguage: 'es', kick: null,
+    tiktokLanguage: 'es', tiktokExperimental: false, tiktok: null,
     chat: [], queue: [], auto: false, simulating: false, muted: false,
     state: 'idle', track: null, previous: null, engineId: null, browser: [], catalog: null, modelStatus: null, error: '', latency: null,
     prefs(partial) {
@@ -212,8 +216,8 @@ export const useStudio = create<Store>()(persist((set, get) => {
   };
 }, {
   name: 'streamvox-prefs-v1', version: 1,
-  partialize: ({ language, rules, favorites, voiceIds, speed, volume, limit, expiry, priority, compact, profiles, sink, routes, output, obsVolume, twitchClientId, twitchChannel, twitchLanguage, kickLanguage, voiceMode }) => ({
-    language, rules, favorites, voiceIds, speed, volume, limit, expiry, priority, compact, profiles, sink, routes, output, obsVolume, twitchClientId, twitchChannel, twitchLanguage, kickLanguage, voiceMode,
+  partialize: ({ language, rules, favorites, voiceIds, speed, volume, limit, expiry, priority, compact, profiles, sink, routes, output, obsVolume, twitchClientId, twitchChannel, twitchLanguage, kickLanguage, voiceMode, tiktokLanguage, tiktokExperimental }) => ({
+    language, rules, favorites, voiceIds, speed, volume, limit, expiry, priority, compact, profiles, sink, routes, output, obsVolume, twitchClientId, twitchChannel, twitchLanguage, kickLanguage, voiceMode, tiktokLanguage, tiktokExperimental,
   }),
   merge: (saved, current) => {
     const data = saved as Partial<Preferences> | undefined;
