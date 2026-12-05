@@ -21,6 +21,7 @@ function shortWave() {
 
 test('shows stable author colors and platform marks, then rotates through the queued voices', async ({ page }) => {
   const chosen: string[] = [];
+  const spoken: string[] = [];
   const headers = {
     'Access-Control-Allow-Origin': 'http://127.0.0.1:5173',
     'Access-Control-Allow-Headers': 'Content-Type, X-StreamVox',
@@ -38,6 +39,7 @@ test('shows stable author colors and platform marks, then rotates through the qu
     });
     if (pathname === '/v1/speech') {
       chosen.push(request.postDataJSON().voice);
+      spoken.push(request.postDataJSON().text);
       return route.fulfill({ headers, body: shortWave(), contentType: 'audio/wav' });
     }
     return route.fulfill({ status: 404, headers });
@@ -47,7 +49,9 @@ test('shows stable author colors and platform marks, then rotates through the qu
   await page.goto('/#studio');
   await expect(page.getByText('Voz disponible')).toBeAttached();
   const mode = page.getByRole('combobox', { name: 'Voz del chat' });
+  const announce = page.getByRole('checkbox', { name: 'Leer nombre del usuario' });
   await expect(mode).toHaveValue('fixed');
+  await expect(announce).not.toBeChecked();
   await mode.selectOption('shuffle');
   await page.getByText('Plataforma, usuario e idioma', { exact: true }).click();
   const publish = async (user: string, site: string, text: string) => {
@@ -81,14 +85,26 @@ test('shows stable author colors and platform marks, then rotates through the qu
   expect(violations.map(issue => issue.id)).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
+  await announce.check();
   await page.getByRole('checkbox', { name: 'Reproducción automática' }).check();
   await expect.poll(() => chosen.length).toBe(4);
   expect(new Set(chosen.slice(0, 3))).toEqual(new Set(['ef_dora', 'em_alex', 'em_santa']));
   expect(chosen[3]).not.toBe(chosen[2]);
+  expect(spoken).toEqual(['Luna. Saludos al estudio.', 'Mar. Llegó la segunda voz.', 'Luna. Seguimos probando el chat.', 'Mar. La cola empieza otro ciclo.']);
+  await announce.uncheck();
+  await publish('Luna', 'twitch', 'Ahora se lee solo el comentario.');
+  await expect.poll(() => spoken.length).toBe(5);
+  expect(spoken[4]).toBe('Ahora se lee solo el comentario.');
+  await announce.check();
 
   await page.reload();
   await expect(mode).toHaveValue('shuffle');
+  await expect(announce).toBeChecked();
   await mode.selectOption('fixed');
   await page.reload();
   await expect(mode).toHaveValue('fixed');
+  await page.getByRole('button', { name: 'Chat concurrido' }).click();
+  await expect.poll(() => feed.locator('.chat-author strong').count()).toBeGreaterThan(4);
+  await page.getByRole('button', { name: 'Detener' }).click();
+  await expect(page.getByRole('button', { name: 'Chat concurrido' })).toBeVisible();
 });

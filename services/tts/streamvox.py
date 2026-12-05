@@ -299,7 +299,7 @@ def selected_kokoro_model():
 
 
 class Synthesis(BaseModel):
-    text: str = Field(min_length=1, max_length=500)
+    text: str = Field(min_length=1, max_length=562)
     voice: str = Field(max_length=120)
     speed: float = Field(ge=0.5, le=2)
     engine: Literal["kokoro", "piper", "api-local", "azure"] = "kokoro"

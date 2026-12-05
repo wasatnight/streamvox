@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { Simulator } from '../../../packages/connectors';
-import { defaultRules, enqueue, fresh, Moderator } from '../../../packages/core/moderation';
+import type { SimulatorMode } from '../../../packages/connectors';
+import { announceAuthor, defaultRules, enqueue, fresh, Moderator } from '../../../packages/core/moderation';
 import type { QueueItem, Reason, Rules } from '../../../packages/core/moderation';
 import { browserVoices, engines, kokoroVoices, unlockAudio } from '../../../packages/core/engines';
 import type { ModelStatus } from '../../../packages/core/engines';
@@ -18,10 +19,10 @@ import { audioMeter } from '../../../packages/core/engines';
 import type { ChatMessage, EngineId, Language, OutputRoute, Platform, Playback, Voice } from '../../../packages/types';
 
 type HistoryItem = { message: ChatMessage; authorColor: string; reason?: Reason; speech?: string };
-type Profile = { name: string; rules: Rules; voiceIds: Record<string, string>; routes: VoiceRoute[]; speed: number; volume: number; voiceMode?: VoiceMode };
+type Profile = { name: string; rules: Rules; voiceIds: Record<string, string>; routes: VoiceRoute[]; speed: number; volume: number; voiceMode?: VoiceMode; readUserName?: boolean };
 type Preferences = {
   language: Language; rules: Rules; favorites: string[]; voiceIds: Record<string, string>;
-  speed: number; volume: number; limit: number; expiry: number; priority: boolean; compact: boolean; voiceMode: VoiceMode;
+  speed: number; volume: number; limit: number; expiry: number; priority: boolean; compact: boolean; voiceMode: VoiceMode; readUserName: boolean;
   profiles: Profile[]; sink: string; routes: VoiceRoute[]; output: OutputRoute; obsVolume: number;
   twitchClientId: string; twitchChannel: string; twitchLanguage: string;
   kickLanguage: string;
@@ -39,7 +40,7 @@ type Store = Preferences & {
   obs: Pick<ObsStatus, 'enabled' | 'attached'> | null;
   prefs: (partial: Partial<Preferences>) => void; receive: (message: ChatMessage) => void;
   remove: (id: string) => void; clear: () => void; expire: () => void; setAuto: (active: boolean) => void;
-  simulate: () => void; setMuted: () => void; play: () => void; skip: () => void; repeat: () => void;
+  simulate: (mode?: SimulatorMode) => void; setMuted: () => void; play: () => void; skip: () => void; repeat: () => void;
   preview: (track: Track) => void; refreshBrowser: () => void; setModel: (status: ModelStatus | null) => void;
   saveProfile: (name: string) => void; loadProfile: (name: string) => void; deleteProfile: (name: string) => void;
 };
@@ -76,8 +77,10 @@ export const useStudio = create<Store>()(persist((set, get) => {
     set({ state: 'loading', track: { ...track, voice }, error: '', engineId: voice.engine });
     const started = performance.now();
     try {
+      const synthesisText = track.platform && state.readUserName ? announceAuthor(track.title, track.text, state.rules.words) : undefined;
       session.playback = await engines[voice.engine].start({
         text: track.text, voice, speed: state.speed, volume: state.output === 'obs' ? state.obsVolume : state.volume,
+        synthesisText,
         sink: state.sink, output: state.output, title: track.title, source: track.source ?? '', sample: track.sample,
         platform: track.platform, authorColor: track.authorColor,
       }, session.abort.signal);
@@ -134,7 +137,7 @@ export const useStudio = create<Store>()(persist((set, get) => {
   }
 
   return {
-    language: 'es', rules: defaultRules, favorites: [], voiceIds: { es: '', en: '' }, voiceMode: 'fixed',
+    language: 'es', rules: defaultRules, favorites: [], voiceIds: { es: '', en: '' }, voiceMode: 'fixed', readUserName: false,
     speed: 1, volume: 0.85, limit: 20, expiry: 45, priority: true, compact: false, profiles: [], sink: '', routes: [], output: 'desktop', obsVolume: 0.85,
     twitchClientId: '', twitchChannel: '', twitchLanguage: 'es', twitch: null, obs: null,
     kickLanguage: 'es', kick: null,
@@ -167,9 +170,9 @@ export const useStudio = create<Store>()(persist((set, get) => {
       set({ auto });
       if (auto) { unlockAudio(); next(); }
     },
-    simulate() {
+    simulate(mode) {
       if (get().simulating) simulator.stop();
-      else simulator.start(get().receive);
+      else simulator.start(get().receive, mode);
       set(state => ({ simulating: !state.simulating }));
     },
     setMuted() {
@@ -202,26 +205,26 @@ export const useStudio = create<Store>()(persist((set, get) => {
     saveProfile(raw) {
       const name = raw.trim();
       if (!name) return;
-      const { profiles, rules, voiceIds, routes, speed, volume, voiceMode } = get();
-      set({ profiles: [...profiles.filter(profile => profile.name !== name), { name, rules, voiceIds, routes, speed, volume, voiceMode }].slice(-12) });
+      const { profiles, rules, voiceIds, routes, speed, volume, voiceMode, readUserName } = get();
+      set({ profiles: [...profiles.filter(profile => profile.name !== name), { name, rules, voiceIds, routes, speed, volume, voiceMode, readUserName }].slice(-12) });
     },
     loadProfile(name) {
       const profile = get().profiles.find(item => item.name === name);
       if (profile) {
         const { rules, voiceIds, routes, speed, volume } = profile;
-        get().prefs({ rules, voiceIds, routes: routes ?? [], speed, volume, voiceMode: profile.voiceMode === 'shuffle' ? 'shuffle' : 'fixed' });
+        get().prefs({ rules, voiceIds, routes: routes ?? [], speed, volume, voiceMode: profile.voiceMode === 'shuffle' ? 'shuffle' : 'fixed', readUserName: profile.readUserName === true });
       }
     },
     deleteProfile: name => set(({ profiles }) => ({ profiles: profiles.filter(profile => profile.name !== name) })),
   };
 }, {
   name: 'streamvox-prefs-v1', version: 1,
-  partialize: ({ language, rules, favorites, voiceIds, speed, volume, limit, expiry, priority, compact, profiles, sink, routes, output, obsVolume, twitchClientId, twitchChannel, twitchLanguage, kickLanguage, voiceMode, tiktokLanguage, tiktokExperimental }) => ({
-    language, rules, favorites, voiceIds, speed, volume, limit, expiry, priority, compact, profiles, sink, routes, output, obsVolume, twitchClientId, twitchChannel, twitchLanguage, kickLanguage, voiceMode, tiktokLanguage, tiktokExperimental,
+  partialize: ({ language, rules, favorites, voiceIds, speed, volume, limit, expiry, priority, compact, profiles, sink, routes, output, obsVolume, twitchClientId, twitchChannel, twitchLanguage, kickLanguage, voiceMode, tiktokLanguage, tiktokExperimental, readUserName }) => ({
+    language, rules, favorites, voiceIds, speed, volume, limit, expiry, priority, compact, profiles, sink, routes, output, obsVolume, twitchClientId, twitchChannel, twitchLanguage, kickLanguage, voiceMode, tiktokLanguage, tiktokExperimental, readUserName,
   }),
   merge: (saved, current) => {
     const data = saved as Partial<Preferences> | undefined;
-    return { ...current, ...data, rules: { ...defaultRules, ...data?.rules }, voiceMode: data?.voiceMode === 'shuffle' ? 'shuffle' : 'fixed' };
+    return { ...current, ...data, rules: { ...defaultRules, ...data?.rules }, voiceMode: data?.voiceMode === 'shuffle' ? 'shuffle' : 'fixed', readUserName: data?.readUserName === true };
   },
 }));
 

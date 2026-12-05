@@ -115,7 +115,13 @@ function Chat() {
   return <section className="panel chat-panel" aria-labelledby="chat-title">
     <header className="panel-heading"><div><h2 id="chat-title"><MessageSquare size={20} />{t('Chat del estudio', 'Studio chat')}</h2>
       <p>{t('Recibe el chat en directo o prueba el simulador.', 'Receive live chat or try the simulator.')}</p></div>
-      <button className="button secondary small-button" onClick={cycle}>{simulating ? <Square size={14} /> : <Radio size={15} />}{simulating ? t('Detener', 'Stop') : t('Generar chat', 'Generate chat')}</button></header>
+      <div className="chat-actions">
+        <button className="button secondary small-button" onClick={() => cycle()}>
+          {simulating ? <Square size={14} /> : <Radio size={15} />}{simulating ? t('Detener', 'Stop') : t('Generar chat', 'Generate chat')}
+        </button>
+        {!simulating && <button type="button" className="button secondary small-button" onClick={() => cycle('crowd')}
+          title={t('Simular a 64 espectadores', 'Simulate 64 viewers')}>{t('Chat concurrido', 'Busy chat')}</button>}
+      </div></header>
     <div className="chat-feed" role="log" aria-label={t('Mensajes del estudio', 'Studio messages')} tabIndex={chat.length ? 0 : undefined}>
       {!chat.length ? <div className="empty"><MessageSquare size={28} /><strong>{t('Esperando el primer mensaje', 'Waiting for the first message')}</strong><p>{t('Escribe abajo para probar tu regla de voz.', 'Type below to try your voice rules.')}</p></div> :
         <ul className="feed-list">{[...chat].reverse().map(({ message, authorColor, reason, speech }) => <li key={message.id} className={reason ? 'blocked' : ''}
@@ -156,6 +162,8 @@ function Queue() {
       <button className="icon" aria-label={t('Vaciar cola', 'Clear queue')} title={t('Vaciar cola', 'Clear queue')} disabled={!s.queue.length} onClick={s.clear}><Trash2 size={18} /></button></header>
     <div className="queue-auto">
       <label className="checkbox"><input type="checkbox" checked={s.auto} disabled={s.muted} onChange={event => s.setAuto(event.target.checked)} />{t('Reproducción automática', 'Autoplay')}</label>
+      <label className="checkbox"><input type="checkbox" checked={s.readUserName} onChange={event => s.prefs({ readUserName: event.target.checked })} />
+        {t('Leer nombre del usuario', 'Read username first')}</label>
       <label className="queue-voice-mode">{t('Voz del chat', 'Chat voice')}
         <select value={s.voiceMode} onChange={event => s.prefs({ voiceMode: event.target.value === 'shuffle' ? 'shuffle' : 'fixed' })}
           aria-describedby={s.voiceMode === 'shuffle' ? 'queue-voice-hint' : undefined}>

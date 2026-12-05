@@ -201,6 +201,11 @@ legend { color: var(--muted); padding-inline: .3rem; }
 .panel-heading h2 { display: flex; align-items: center; gap: .55rem; }
 .panel-heading h2 svg { color: var(--accent); }
 .panel-heading p { margin-top: .2rem; color: var(--quiet); font-size: .92rem; }
+.chat-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem; }
+@media (max-width: 480px) {
+  .chat-panel .panel-heading { flex-direction: column; align-items: stretch; gap: .6rem; }
+  .chat-actions { justify-content: flex-start; }
+}
 .chat-feed { min-height: 220px; max-height: 330px; overflow: auto; }
 .empty { min-height: 218px; display: grid; align-content: center; justify-items: center; gap: .45rem; text-align: center; padding: 1rem; }
 .empty svg { color: var(--lavender); margin-bottom: .25rem; }

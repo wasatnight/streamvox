@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { simulate } from '../packages/connectors';
-import { defaultRules, enqueue, fresh, Moderator } from '../packages/core/moderation';
+import { announceAuthor, defaultRules, enqueue, fresh, Moderator } from '../packages/core/moderation';
 
 describe('moderation', () => {
   const send = (text: string, user = 'Tester') => simulate(text, user, 'twitch', 'es');
@@ -26,6 +26,16 @@ describe('moderation', () => {
   });
 });
 type RulesRoles = typeof defaultRules.roles;
+
+it('announces a readable name and preserves the complete message', () => {
+  expect(announceAuthor('🌙Luna_Pixel', 'Hola.', '')).toBe('Luna Pixel. Hola.');
+  expect(announceAuthor('禁止 33', 'Hola.', 'prohibida')).toBe('禁止 33. Hola.');
+  expect(announceAuthor('Prohibida', 'Hola.', 'prohibida')).toBe('Hola.');
+  expect(announceAuthor('https://example.org', 'Hola.', '')).toBe('Hola.');
+  expect(announceAuthor('⚡', 'Hola.', '')).toBe('Hola.');
+  const body = 'Hola '.repeat(100);
+  expect(announceAuthor('A'.repeat(75), body, '')).toBe('A'.repeat(60) + '. ' + body);
+});
 
 describe('queue', () => {
   it('preserves FIFO among priorities, enforces its limit and drops stale work', () => {

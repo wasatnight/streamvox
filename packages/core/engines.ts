@@ -48,12 +48,12 @@ function completion() {
 }
 
 const browser: TTSEngine = {
-  async start({ text, voice, speed, volume }, signal) {
+  async start({ text, synthesisText, voice, speed, volume }, signal) {
     signal.throwIfAborted();
     const native = localVoices().find(item => item.voiceURI === voice.id);
     if (!native) throw Error('voice_unavailable');
     const speech = window.speechSynthesis;
-    const utterance = new SpeechSynthesisUtterance(text);
+    const utterance = new SpeechSynthesisUtterance(synthesisText ?? text);
     utterance.voice = native;
     utterance.lang = native.lang;
     utterance.volume = Math.min(1, volume);
@@ -99,11 +99,11 @@ const voiceCeilingCurve = Float32Array.from({ length: 4097 }, (_, index) => {
 });
 
 const localSpeech: TTSEngine = {
-  async start({ text, voice, speed, volume, sink, output, title, source, sample, platform, authorColor }, signal) {
+  async start({ text, synthesisText, voice, speed, volume, sink, output, title, source, sample, platform, authorColor }, signal) {
     const clip = output === 'obs' ? crypto.randomUUID() : undefined;
     if (!clip) unlockAudio();
     const response = await request('/speech' + (clip ? '?clip=' + clip : ''), {
-      method: 'POST', body: JSON.stringify({ text, voice: voice.id, speed, engine: voice.engine, sample: Boolean(sample), speaker: voice.speaker ?? 0 }),
+      method: 'POST', body: JSON.stringify({ text: synthesisText ?? text, voice: voice.id, speed, engine: voice.engine, sample: Boolean(sample), speaker: voice.speaker ?? 0 }),
       headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
     });
     signal.throwIfAborted();

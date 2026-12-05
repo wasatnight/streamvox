@@ -21,6 +21,14 @@ const fold = (text: string) => normalize(text).toLowerCase();
 const entries = (text: string) => text.split(/[,\n]/).map(fold).filter(Boolean);
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+export function announceAuthor(user: string, text: string, blockedWords: string) {
+  const raw = normalize(user);
+  const name = Array.from(raw.replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()).slice(0, 60).join('').trim();
+  const disallowed = entries(blockedWords).some(word => fold(raw).includes(word) || fold(name).includes(word));
+  if (!/[\p{L}\p{N}]/u.test(name) || /(?:https?:\/\/|www\.)/iu.test(raw) || disallowed) return text;
+  return name + '. ' + text;
+}
+
 export class Moderator {
   private seen: { text: string; user: string; date: number; platform: Platform }[] = [];
 

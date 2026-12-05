@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { simulate } from '../packages/connectors';
+import { expect, it, vi } from 'vitest';
+import { simulate, Simulator } from '../packages/connectors';
 import { ChatAuthorColors } from '../packages/core/chat-author';
 import { kokoroVoices } from '../packages/core/engines';
 import { selectVoice, VoiceRotation, voiceKey } from '../packages/core/voice-routing';
@@ -51,4 +51,33 @@ it('keeps a chat color for the same account across messages and normalizes displ
   expect(colors.assign({ user: 'LUNA', login: 'Ｌｕｎａ', platform: 'twitch' })).toBe(luna);
   const channels = ['Mar', 'Eva', 'Paz', 'Ana'].map(user => colors.assign({ user, platform: 'kick' }));
   expect(new Set([luna, ...channels]).size).toBe(5);
+});
+
+it('keeps separate colors across a busy stream and remembers early authors', () => {
+  const colors = new ChatAuthorColors();
+  const first = colors.assign({ platform: 'twitch', user: 'Luna' });
+  const crowd = Array.from({ length: 4000 }, (_, index) =>
+    colors.assign({ platform: 'kick', user: 'viewer' + index }));
+  expect(new Set([first, ...crowd]).size).toBe(4001);
+  expect(colors.assign({ platform: 'twitch', user: 'LUNA' })).toBe(first);
+  expect(colors.assign({ platform: 'kick', user: 'Luna' })).not.toBe(first);
+});
+
+it('generates a crowd of 64 viewers with returning authors', () => {
+  vi.useFakeTimers();
+  const simulator = new Simulator();
+  try {
+    const authors: string[] = [];
+    simulator.start(event => authors.push(event.platform + '/' + event.user), 'crowd');
+    vi.advanceTimersByTime(79 * 360);
+    expect(authors).toHaveLength(80);
+    expect(new Set(authors).size).toBe(64);
+    expect(authors[0]).toBe(authors[4]);
+    simulator.stop();
+    vi.advanceTimersByTime(360);
+    expect(authors).toHaveLength(80);
+  } finally {
+    simulator.stop();
+    vi.useRealTimers();
+  }
 });

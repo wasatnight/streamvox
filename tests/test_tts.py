@@ -25,6 +25,11 @@ def test_invalid_voice_is_rejected_before_inference():
     assert caught.value.status_code == 422
 
 
+def test_synthesis_accepts_a_full_chat_message_with_an_announced_name():
+    text = "a" * 60 + ". " + "Hola " * 100
+    assert streamvox.Synthesis(text=text, voice="ef_dora", speed=1).text == text
+
+
 @pytest.mark.parametrize(("text", "sample", "clip"), [
     (SAMPLES["es"], False, None),
     ("Mensaje privado del chat", True, None),
