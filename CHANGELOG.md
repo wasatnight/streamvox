@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.2.0 beta 2 · Windows
+
+- Chat translúcido con un color estable por espectador e iconos de Twitch, Kick y TikTok LIVE en el chat, la cola y la fuente de OBS.
+- Simulación de chat concurrido con 64 espectadores.
+- La cola puede anunciar el nombre del usuario antes de su mensaje y alternar las voces compatibles en orden aleatorio.
+- Integración de Kick mediante un gateway HTTPS propio e integración experimental de TikTok LIVE mediante TikFinity Desktop. [Pasos de conexión](docs/PLATFORMS.md).
+
 ## Fase 2
 
 - Twitch mediante OAuth con PKCE y EventSub, integrado con la moderación y la cola del estudio.

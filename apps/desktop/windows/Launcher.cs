@@ -16,8 +16,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("StreamVox by VoxTexto")]
 [assembly: AssemblyProduct("StreamVox by VoxTexto")]
 [assembly: AssemblyCompany("VoxTexto")]
-[assembly: AssemblyVersion("0.2.0.1")]
-[assembly: AssemblyInformationalVersion("0.2.0-beta.1")]
+[assembly: AssemblyVersion("0.2.0.2")]
+[assembly: AssemblyInformationalVersion("0.2.0-beta.2")]
 
 internal sealed class Studio : Form
 {

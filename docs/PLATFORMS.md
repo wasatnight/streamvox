@@ -19,7 +19,7 @@ Las reglas de moderación y asignaciones de voz por plataforma se ajustan en el 
 
 ## Colores y voces del chat
 
-El nombre, el avatar y el fondo de los mensajes conservan el color asignado a cada cuenta durante la sesión. El botón **Chat concurrido** simula a 64 espectadores, incluidos usuarios que vuelven a escribir. Los iconos junto al nombre indican si el mensaje llegó de Twitch o Kick. OBS muestra el color del autor y el icono cuando se lee el mensaje.
+El nombre, el avatar y el fondo de los mensajes conservan el color asignado a cada cuenta durante la sesión. El botón **Chat concurrido** simula a 64 espectadores, incluidos usuarios que vuelven a escribir. Los iconos junto al nombre indican si el mensaje llegó de Twitch, Kick o TikTok LIVE. TikTok LIVE se identifica con una nota musical. OBS muestra el color del autor y el icono cuando se lee el mensaje.
 
 En **Panel de control → Cola de voz → Voz del chat**, elige **Una voz configurada** o **Todas en orden aleatorio**. El modo aleatorio recorre las voces instaladas del idioma del mensaje que puedan sonar por la salida seleccionada. Las asignaciones de **Voice Studio** tienen prioridad. El modo se guarda en las preferencias y al crear un perfil.
 

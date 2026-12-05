@@ -105,6 +105,10 @@ test('Twitch, Kick and opt-in TikTok LIVE share the queue with independent conne
   await expect(page.getByRole('log').getByText('Mensaje simultáneo de Kick')).toBeVisible();
   await expect(page.getByRole('log').getByText('Saludos desde Twitch')).toBeVisible();
   await expect(page.getByRole('log').getByText('Saludos desde el directo de TikTok')).toBeVisible();
+  const tikTokMark = page.getByRole('log').locator('img[data-platform="tiktok"]');
+  await expect(tikTokMark).toBeVisible();
+  await expect.poll(() => tikTokMark.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await expect(page.getByRole('img', { name: 'TikTok LIVE', exact: true })).toBeVisible();
   await expect(page.getByRole('log').getByText('Kick · EN')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Quitar mensaje de Bruno' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Quitar mensaje de Andrea' })).toBeVisible();

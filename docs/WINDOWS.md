@@ -1,6 +1,6 @@
-# StreamVox 0.2.0 beta 1 para Windows
+# StreamVox 0.2.0 beta 2 para Windows
 
-Descarga **StreamVox-0.2.0-beta.1-Windows-x64-Setup.exe** desde la [publicación de GitHub](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.1). También puedes descargar **StreamVox-0.2.0-beta.1-Windows-x64-Setup.zip** y extraer el mismo instalador. El instalador beta no tiene firma de código de VoxTexto. Puedes cotejar el SHA-256 del archivo con el que acompaña la publicación.
+Descarga **StreamVox-0.2.0-beta.2-Windows-x64-Setup.exe** desde la [publicación de GitHub](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.2). También puedes descargar **StreamVox-0.2.0-beta.2-Windows-x64-Setup.zip** y extraer el mismo instalador. El instalador beta no tiene firma de código de VoxTexto. Puedes cotejar el SHA-256 del archivo con el que acompaña la publicación.
 
 ## Primera apertura
 
@@ -16,6 +16,8 @@ Descarga **StreamVox-0.2.0-beta.1-Windows-x64-Setup.exe** desde la [publicación
 3. Envía un mensaje desde una cuenta del chat y comprueba en OBS o en una grabación que se oye una vez y al nivel esperado.
 
 Cada PC descarga sus propios modelos y autoriza su sesión de Twitch. El ejecutable guarda los modelos, el runtime y el perfil de WebView2 en `%LOCALAPPDATA%\StreamVox`. Si falla la preparación puedes usar **Reintentar** y **Abrir registro**. Las credenciales de Twitch se vuelven a autorizar después de cerrar y abrir la aplicación.
+
+Para probar Kick, configura primero el gateway HTTPS. Para TikTok LIVE, abre TikFinity Desktop en la misma PC y activa el conector experimental. [Pasos para Kick y TikTok LIVE](PLATFORMS.md).
 
 ## Compilar la beta
 

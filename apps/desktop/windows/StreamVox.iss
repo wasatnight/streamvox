@@ -1,11 +1,11 @@
 #define AppName "StreamVox by VoxTexto"
-#define AppVersion "0.2.0-beta.1"
+#define AppVersion "0.2.0-beta.2"
 
 [Setup]
 AppId=StreamVox-by-VoxTexto
 AppName={#AppName}
 AppVersion={#AppVersion}
-VersionInfoVersion=0.2.0.1
+VersionInfoVersion=0.2.0.2
 AppPublisher=VoxTexto
 AppPublisherURL=https://github.com/wasatnight/streamvox
 DefaultDirName={localappdata}\Programs\StreamVox
@@ -19,7 +19,7 @@ AppMutex=Local\StreamVox-by-VoxTexto
 SetupIconFile=..\src-tauri\icons\icon.ico
 UninstallDisplayIcon={app}\StreamVox.exe
 OutputDir={#OutputPath}
-OutputBaseFilename=StreamVox-0.2.0-beta.1-Windows-x64-Setup
+OutputBaseFilename=StreamVox-{#AppVersion}-Windows-x64-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern

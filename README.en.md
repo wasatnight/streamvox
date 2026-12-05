@@ -1,14 +1,14 @@
 # StreamVox by VoxTexto
 
-**Windows 10/11 x64** · [Download installer (.exe)](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.1/StreamVox-0.2.0-beta.1-Windows-x64-Setup.exe) · [Download as ZIP](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.1/StreamVox-0.2.0-beta.1-Windows-x64-Setup.zip) · [Beta release and SHA-256](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.1)
+**Windows 10/11 x64** · [Download installer (.exe)](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.2/StreamVox-0.2.0-beta.2-Windows-x64-Setup.exe) · [Download as ZIP](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.2/StreamVox-0.2.0-beta.2-Windows-x64-Setup.zip) · [Beta release and SHA-256](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.2)
 
 **FROM CHAT TO VOICE.** Your community has never sounded like this.
 
-A local voice studio for streamers. Get chat from Twitch or the labeled simulator, apply moderation, and read queued messages aloud with Kokoro, Piper, Web Speech, or a compatible local voice API. Route supported voices to the desktop or the OBS Browser Source. Azure Speech is available for manual previews. The Liquid Violet interface is available in Spanish and English.
+A local voice studio for streamers. Get chat from Twitch, Kick, TikTok LIVE, or the labeled simulator, apply moderation, and read queued messages aloud with Kokoro, Piper, Web Speech, or a compatible local voice API. Route supported voices to the desktop or the OBS Browser Source. Azure Speech is available for manual previews. The Liquid Violet interface is available in Spanish and English.
 
 [Spanish README](README.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Installation](docs/INSTALL.md)
 
-Download the [Windows 10/11 x64 beta installer](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.1) from GitHub Releases. The first launch downloads the speech engine dependencies. See the [Windows test guide](docs/WINDOWS.md).
+Download the [Windows 10/11 x64 beta installer](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.2) from GitHub Releases. The first launch downloads the speech engine dependencies. See the [Windows test guide](docs/WINDOWS.md).
 
 ## Run locally
 
@@ -29,6 +29,6 @@ py -3.12 -m venv .venv
 
 Install the optional Kokoro model in **Voice library**. Preview Dora in Spanish or Bella in English, then send a simulated message and select **Play queue**. Send `!discord` to see a moderation decision. Change the display language from the top bar. See the [installation guide](docs/INSTALL.md) for Piper and the voice APIs.
 
-[Set up Twitch and OBS](docs/PLATFORMS.md) in Integrations. Kick, TikTok LIVE, and Voice Lab are planned for later phases. The Tauri development host requires Rust, MSVC, and WebView2. The Windows installer is scheduled for Phase 6.
+[Set up Twitch, Kick, TikTok LIVE, and OBS](docs/PLATFORMS.md) in Integrations. Kick requires an HTTPS gateway and TikTok LIVE uses TikFinity Desktop in experimental mode. The Tauri development host requires Rust, MSVC, and WebView2.
 
 Preferences stay on the device. Chat and audio stay in session memory. Code is licensed under [Apache-2.0](LICENSE). See the [third-party notices](THIRD_PARTY_NOTICES.md).

@@ -185,7 +185,7 @@ def style():
 
 
 @router.get("/obs/platforms/{platform}.svg")
-def platform_icon(platform: Literal["twitch", "kick"]):
+def platform_icon(platform: Literal["twitch", "kick", "tiktok"]):
     return FileResponse(STATIC / "platforms" / (platform + ".svg"), media_type="image/svg+xml", headers=SECURE)
 
 

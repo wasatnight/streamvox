@@ -122,7 +122,7 @@ async function process(item) {
     speaker.style.color = item.authorColor || '';
     caption.textContent = item.text;
     platform.textContent = item.source;
-    const mark = item.platform === 'twitch' || item.platform === 'kick' ? '/obs/platforms/' + item.platform + '.svg' : '';
+    const mark = ['twitch', 'kick', 'tiktok'].includes(item.platform) ? '/obs/platforms/' + item.platform + '.svg' : '';
     platformMark.hidden = !mark;
     if (mark && platformMark.getAttribute('src') !== mark) platformMark.src = mark;
     if (item.route === 'obs') {
