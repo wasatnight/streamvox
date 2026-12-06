@@ -1,11 +1,11 @@
 #define AppName "StreamVox by VoxTexto"
-#define AppVersion "0.2.0-beta.3"
+#define AppVersion "0.2.0-beta.5"
 
 [Setup]
 AppId=StreamVox-by-VoxTexto
 AppName={#AppName}
 AppVersion={#AppVersion}
-VersionInfoVersion=0.2.0.3
+VersionInfoVersion=0.2.0.4
 AppPublisher=VoxTexto
 AppPublisherURL=https://github.com/wasatnight/streamvox
 DefaultDirName={localappdata}\Programs\StreamVox

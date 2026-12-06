@@ -7,6 +7,7 @@ import { obs } from '../../../packages/core/obs';
 import { supportsObs } from '../../../packages/core/voice-catalog';
 import { displayLanguage, errorText, useCopy } from './i18n';
 import { chatLanguages, currentVoices, useStudio } from './store';
+import { TikTokAlerts } from './TikTokAlerts';
 
 export function TwitchPanel() {
   const t = useCopy();
@@ -180,6 +181,7 @@ export function TikTokPanel() {
           'Open TikFinity Desktop on this PC, set up your account there, and connect your stream. Then return to StreamVox and select Connect to TikFinity.')}</p>
         <a href="https://tikfinity.zerody.one/" target="_blank" rel="noreferrer">{t('Abrir TikFinity', 'Open TikFinity')}</a>
       </details>
+      <TikTokAlerts />
       {(error || connection?.error) && <p role="status" className="form-error">{errorText(error || connection?.error || '', t)}</p>}
     </div>
   </section>;

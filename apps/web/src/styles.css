@@ -304,7 +304,7 @@ legend { color: var(--muted); padding-inline: .3rem; }
 .library-voice-actions .hint { flex: 1 1 14rem; }
 .voice-lab-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(14rem, 1fr); gap: 1rem; align-items: start; }
 .lab-recorder, .lab-engine { display: grid; gap: .95rem; padding: clamp(1rem, 3vw, 1.35rem); }
-.lab-recorder > label:not(.checkbox), .lab-inputs label { display: grid; gap: .35rem; min-width: 0; }
+.lab-recorder > label:not(.checkbox), .lab-inputs label, .lab-engine > label { display: grid; gap: .35rem; min-width: 0; }
 .lab-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; align-items: start; }
 .lab-microphone { display: grid; gap: .45rem; min-width: 0; }
 .lab-microphone > button { justify-self: start; }
@@ -466,6 +466,21 @@ legend { color: var(--muted); padding-inline: .3rem; }
 .live-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: .84rem 1rem; padding: 1rem 1.15rem; }
 .live-fields label:not(.checkbox) { display: grid; gap: .35rem; min-width: 0; }
 .live-actions, .live-help, .live-fields > .form-error { grid-column: 1 / -1; }
+.tiktok-alert-fields { display: grid; gap: .85rem; margin-block: .8rem; }
+.tiktok-alert-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); align-items: start; gap: .75rem 1rem; }
+.tiktok-alert-file { display: grid; gap: .45rem; justify-items: start; min-width: 0; }
+.tiktok-alert-file label { width: 100%; }
+.tiktok-alert-file input { width: 100%; min-width: 0; padding: .55rem; }
+.tiktok-alert-file input::file-selector-button {
+  margin-inline-end: .5rem; padding: .3rem .55rem; font: inherit;
+  color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; cursor: pointer;
+}
+.tiktok-alert-fields .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.tiktok-alert-preview { display: grid; gap: .5rem; max-width: 26rem; padding: .8rem; border: 1px solid var(--line); border-radius: 12px; }
+.tiktok-alert-preview video, .tiktok-alert-preview audio { width: 100%; }
+.tiktok-alert-preview video { max-height: 15rem; }
+.tiktok-alert-preview p { overflow-wrap: anywhere; }
+.lab-acceleration { display: grid; justify-items: start; gap: .55rem; }
 .experimental-toggle { grid-column: 1 / -1; }
 .kick-fields { grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); }
 .kick-fields .live-actions { grid-column: auto; align-self: end; }

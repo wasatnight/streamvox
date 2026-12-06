@@ -2,6 +2,8 @@
 
 import base64
 import binascii
+from collections import OrderedDict
+from functools import lru_cache
 import json
 import logging
 import os
@@ -11,17 +13,50 @@ import shutil
 import subprocess
 import sys
 from threading import Lock, Thread
+from time import monotonic
 from typing import Literal
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
+from voice_lab_cuda_graphs import MIN_FREE_MIB as MIN_CUDA_GRAPHS_MIB, PACKAGE_VERSION
 
 RATE = 24_000
 MAX_SECONDS = 9
 MAX_BODY = 1_800_000
 MAX_VOICES = 8
+MAX_PROMPTS = 3
+CACHE_LIFETIME = 300
+MAX_CACHED_CLIPS = 24
+MAX_CACHED_BYTES = 512 * 1024
+MIN_CUDA_MIB = 4800
+VoiceDevice = Literal["cpu", "cuda", "cuda-graphs"]
 MODEL = "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base"
+
+
+@lru_cache(maxsize=1)
+def cuda_build():
+    if os.name != "nt":
+        return None
+    executable = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "nvidia-smi.exe"
+    if not executable.is_file():
+        return None
+    try:
+        probe = subprocess.run([str(executable), "--query-gpu=driver_version,memory.total,compute_cap",
+                                "--format=csv,noheader,nounits"], capture_output=True, text=True,
+                               timeout=3, check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        for line in probe.stdout.splitlines():
+            driver, memory, capability = [value.strip() for value in line.split(",")]
+            if int(memory) >= MIN_CUDA_GRAPHS_MIB:
+                if float(capability) >= 10 and tuple(map(int, driver.split("."))) >= (572, 16):
+                    return "cu128"
+                if 7.5 <= float(capability) < 10 and tuple(map(int, driver.split("."))) >= (560, 76):
+                    return "cu126"
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    return None
+
+
 PHRASES = {
     "es": [
         "Hola, qué gusto que estén aquí. Bienvenidos al directo.",
@@ -77,19 +112,113 @@ class VoiceLab:
         self.profiles = root / "profiles"
         executable = "Scripts/python.exe" if os.name == "nt" else "bin/python"
         self.python = root / "runtime" / executable
+        self.package_python = root / "runtime-cuda" / executable
+        self.cuda_python = Path(os.getenv("STREAMVOX_VOICE_LAB_CUDA_PYTHON", str(self.package_python)))
+        self.cuda_graphs_path = Path(os.getenv("STREAMVOX_VOICE_LAB_CUDA_GRAPHS_PATH", str(root / "cuda-graphs")))
+        self.cuda_ready = root / f"cuda-graphs-{PACKAGE_VERSION}.ready"
+        self.cuda_install_lock = Lock()
+        self.cuda_stage = "idle"
+        self.cuda_error = None
         self.ready = root / "qwen-0.1.1.ready"
         self.lock = Lock()
         self.stage = "idle"
         self.error = None
         self.process = None
         self.responses = None
-        self.active_prompt = None
+        self.prompts = OrderedDict()
+        self.audio_cache = OrderedDict()
+        self.device = "cpu"
+        self.gpu = None
+        self.device_error = None
 
     def installed(self):
         return self.ready.is_file() and self.python.is_file()
 
+    def graphs_installed(self):
+        return self.cuda_python.is_file() and (self.cuda_graphs_path.is_dir() or self.cuda_ready.is_file())
+
     def status(self):
-        return {"installed": self.installed(), "stage": self.stage, "error": self.error, "phrases": PHRASES}
+        return {"installed": self.installed(), "stage": self.stage, "error": self.error, "phrases": PHRASES,
+                "device": self.device, "cudaRuntime": self.cuda_python.is_file(),
+                "cudaGraphsRuntime": self.graphs_installed(),
+                "cudaPackage": {"available": self.cuda_python == self.package_python and cuda_build() is not None,
+                                "stage": self.cuda_stage, "error": self.cuda_error},
+                "preparedVoices": list(dict.fromkeys(key[0] for key in self.prompts.copy())),
+                "gpu": self.gpu, "deviceError": self.device_error,
+                "warm": bool(self.stage == "idle" and self.process and self.process.poll() is None)}
+
+    def configure_device(self, device: VoiceDevice):
+        if not self.installed():
+            raise HTTPException(409, "voice_lab_model")
+        if not self.lock.acquire(blocking=False):
+            raise HTTPException(409, "busy")
+        try:
+            if device != "cpu" and self.device != device:
+                if not self.cuda_python.is_file():
+                    raise HTTPException(409, "voice_lab_cuda_unavailable")
+                if device == "cuda-graphs" and not self.graphs_installed():
+                    raise HTTPException(409, "voice_lab_cuda_graphs_unavailable")
+                if self.device != "cpu":
+                    self._stop_worker()
+                try:
+                    result = subprocess.run([str(self.cuda_python), str(Path(__file__).with_name("voice_lab_worker.py")),
+                                             "--check-cuda"], capture_output=True, text=True, encoding="utf-8",
+                                            timeout=45, check=True, env=self._worker_env(device),
+                                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                    self.gpu = json.loads(result.stdout)
+                except (OSError, subprocess.SubprocessError, ValueError) as error:
+                    raise HTTPException(409, "voice_lab_cuda_unavailable") from error
+                if not self.gpu.get("supported"):
+                    raise HTTPException(409, "voice_lab_cuda_unavailable")
+                if device == "cuda-graphs":
+                    if not self.gpu.get("graphs"):
+                        raise HTTPException(409, "voice_lab_cuda_graphs_unavailable")
+                    if self.gpu["freeMiB"] < MIN_CUDA_GRAPHS_MIB:
+                        raise HTTPException(409, "voice_lab_cuda_graphs_memory")
+                elif self.gpu["freeMiB"] < MIN_CUDA_MIB:
+                    raise HTTPException(409, "voice_lab_cuda_memory")
+            if self.device != device:
+                self._stop_worker()
+                self.audio_cache.clear()
+                self.device = device
+            self.device_error = None
+            return self.status()
+        finally:
+            self.lock.release()
+
+    def warm(self, voice: UUID | None = None):
+        if not self.installed():
+            raise HTTPException(409, "voice_lab_model")
+        if not self.lock.acquire(blocking=False):
+            return self.status()
+        self.stage, self.error = "warming", None
+        Thread(target=self._warm, args=(voice,), daemon=True).start()
+        return self.status()
+
+    def _warm(self, voice=None):
+        try:
+            request = {"warm": True}
+            key = None
+            if voice:
+                path, key = self._profile_key(voice.hex)
+                request.update(self._prompt_request(path, key))
+            self._call(request, timeout=180)
+            if key:
+                self._remember_prompt(key)
+        except (OSError, HTTPException, subprocess.SubprocessError):
+            if self.device != "cpu" and self.process is None:
+                self._restore_cpu()
+            else:
+                self.error = "voice_lab_synthesis"
+        finally:
+            self.stage = "idle"
+            self.lock.release()
+
+    def _restore_cpu(self):
+        self._stop_worker()
+        self.audio_cache.clear()
+        self.device = "cpu"
+        self.device_error = "voice_lab_cuda_fallback"
 
     def install(self):
         if not self.lock.acquire(blocking=False):
@@ -101,11 +230,60 @@ class VoiceLab:
         Thread(target=self._install, daemon=True).start()
         return self.status()
 
+    def install_cuda(self):
+        if self.graphs_installed():
+            return self.status()
+        build = cuda_build()
+        if not build or self.cuda_python != self.package_python:
+            raise HTTPException(409, "voice_lab_package_unavailable")
+        if not self.cuda_install_lock.acquire(blocking=False):
+            return self.status()
+        self.cuda_stage, self.cuda_error = "downloading", None
+        Thread(target=self._install_cuda, args=(build,), daemon=True).start()
+        return self.status()
+
+    def _uv(self):
+        bundled = Path(__file__).resolve().parent.parent / "uv.exe"
+        return os.environ.get("STREAMVOX_VOICE_LAB_UV") or (str(bundled) if bundled.is_file() else shutil.which("uv"))
+
+    def _install_cuda(self, build):
+        try:
+            self.root.mkdir(parents=True, exist_ok=True)
+            uv = self._uv()
+            runtime = self.root / "runtime-cuda"
+            if not self.package_python.is_file():
+                venv = [uv, "--no-config", "venv", "--allow-existing", "--python", sys.executable] if uv else [sys.executable, "-m", "venv"]
+                subprocess.run(venv + [str(runtime)], check=True, timeout=180)
+            if uv:
+                install = [uv, "--no-config", "pip", "install", "--python", str(self.package_python)]
+                index_flag = "--index"
+            else:
+                install = [str(self.package_python), "-m", "pip", "--isolated", "install"]
+                index_flag = "--extra-index-url"
+            torch = f"torch==2.8.0+{build}"
+            audio = f"torchaudio==2.8.0+{build}"
+            subprocess.run(install + [index_flag, f"https://download.pytorch.org/whl/{build}", torch, audio,
+                                      "qwen-tts==0.1.1", "transformers==4.57.3"], check=True, timeout=3600)
+            subprocess.run(install + ["--no-deps", f"faster-qwen3-tts=={PACKAGE_VERSION}"], check=True, timeout=180)
+            self.cuda_stage = "verifying"
+            result = subprocess.run([str(self.package_python), str(Path(__file__).with_name("voice_lab_worker.py")),
+                                     "--check-cuda"], capture_output=True, text=True, encoding="utf-8", check=True,
+                                    timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            capabilities = json.loads(result.stdout)
+            if not (capabilities.get("supported") and capabilities.get("graphs")):
+                raise ValueError("CUDA package verification failed")
+            self.cuda_ready.touch()
+        except (OSError, subprocess.SubprocessError, ValueError):
+            logger.exception("Voice Lab acceleration package installation failed")
+            self.cuda_error = "voice_lab_package_failed"
+        finally:
+            self.cuda_stage = "idle"
+            self.cuda_install_lock.release()
+
     def _install(self):
         try:
             self.root.mkdir(parents=True, exist_ok=True)
-            bundled_uv = Path(__file__).resolve().parent.parent / "uv.exe"
-            uv = os.environ.get("STREAMVOX_VOICE_LAB_UV") or (str(bundled_uv) if bundled_uv.is_file() else shutil.which("uv"))
+            uv = self._uv()
             cpu_packages = ["torch==2.8.0+cpu", "torchaudio==2.8.0+cpu"]
             # uv and pip use distinct flags for the official CPU wheel index.
             cpu_index = "https://download.pytorch.org/whl/cpu"
@@ -132,7 +310,7 @@ class VoiceLab:
 
     def _stop_worker(self):
         process, self.process = self.process, None
-        self.active_prompt = None
+        self.prompts.clear()
         if process:
             if process.poll() is None:
                 process.kill()
@@ -140,12 +318,27 @@ class VoiceLab:
             process.stdin.close()
             process.stdout.close()
 
-    def _call(self, payload, timeout=120):
+    def _worker_env(self, device):
+        if device != "cuda-graphs" or not self.cuda_graphs_path.is_dir():
+            return None
+        env = os.environ.copy()
+        paths = [str(self.cuda_graphs_path)]
+        if env.get("PYTHONPATH"):
+            paths.append(env["PYTHONPATH"])
+        env["PYTHONPATH"] = os.pathsep.join(paths)
+        return env
+
+    def _call(self, payload, timeout=120, cancel=None):
+        deadline = monotonic() + timeout
+        if cancel is not None and cancel.is_set():
+            raise HTTPException(499, "voice_lab_cancelled")
         if not self.process or self.process.poll() is not None:
             self._stop_worker()
             self.process = subprocess.Popen(
-                [str(self.python), "-u", str(Path(__file__).with_name("voice_lab_worker.py")), str(self.root / "model")],
+                [str(self.cuda_python if self.device != "cpu" else self.python), "-u",
+                 str(Path(__file__).with_name("voice_lab_worker.py")), str(self.root / "model"), self.device],
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
+                env=self._worker_env(self.device),
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
             source, responses = self.process.stdout, SimpleQueue()
@@ -159,10 +352,31 @@ class VoiceLab:
                     responses.put(None)
 
             Thread(target=read, daemon=True).start()
+        process, responses = self.process, self.responses
+
+        def send():
+            try:
+                process.stdin.write(json.dumps(payload) + "\n")
+                process.stdin.flush()
+            except (OSError, ValueError):
+                responses.put(None)
+
+        # An importing worker may not read its pipe yet. Keep cancellation independent of the write.
+        Thread(target=send, daemon=True).start()
         try:
-            self.process.stdin.write(json.dumps(payload) + "\n")
-            self.process.stdin.flush()
-            result = self.responses.get(timeout=timeout)
+            while True:
+                if cancel is not None and cancel.is_set():
+                    self._stop_worker()
+                    raise HTTPException(499, "voice_lab_cancelled")
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    raise Empty()
+                try:
+                    result = responses.get(timeout=min(remaining, .1) if cancel is not None else remaining)
+                    break
+                except Empty:
+                    if cancel is None:
+                        raise
             if result is None:
                 raise ValueError("voice worker exited")
             response = json.loads(result)
@@ -223,12 +437,43 @@ class VoiceLab:
             raise HTTPException(409, "busy")
         try:
             (self.profiles / f"{voice.hex}.json").unlink(missing_ok=True)
-            if self.active_prompt == voice.hex:
+            for key in list(self.audio_cache):
+                if key[0] == voice.hex:
+                    del self.audio_cache[key]
+            if any(key[0] == voice.hex for key in self.prompts):
                 self._stop_worker()
         finally:
             self.lock.release()
 
     def synthesize(self, voice: str, text: str, speed: float):
+        wav, _ = self.synthesize_measured(voice, text, speed)
+        return wav
+
+    def _profile_key(self, voice):
+        path = self.profiles / f"{voice}.json"
+        try:
+            stamp = path.stat()
+        except FileNotFoundError as error:
+            raise HTTPException(404, "voice_unavailable") from error
+        return path, (voice, stamp.st_mtime_ns, stamp.st_size)
+
+    def _prompt_request(self, path, key):
+        request = {"id": ":".join(map(str, key))}
+        if key not in self.prompts or not self.process or self.process.poll() is not None:
+            try:
+                profile = json.loads(path.read_text(encoding="utf-8"))
+            except FileNotFoundError as error:
+                raise HTTPException(404, "voice_unavailable") from error
+            request.update(audio=profile["audio"], transcript=" ".join(PHRASES[profile["language"]]), language=profile["language"])
+        return request
+
+    def _remember_prompt(self, key):
+        self.prompts[key] = None
+        self.prompts.move_to_end(key)
+        if len(self.prompts) > MAX_PROMPTS:
+            self.prompts.popitem(last=False)
+
+    def synthesize_measured(self, voice: str, text: str, speed: float, cancel=None):
         if not self.installed():
             raise HTTPException(409, "voice_lab_model")
         try:
@@ -238,16 +483,34 @@ class VoiceLab:
         if not self.lock.acquire(blocking=False):
             raise HTTPException(409, "busy")
         try:
+            if cancel is not None and cancel.is_set():
+                raise HTTPException(499, "voice_lab_cancelled")
+            path, prompt_key = self._profile_key(voice)
+            cache_key = (*prompt_key, text, speed)
+            now = monotonic()
+            for key, (expiry, _) in list(self.audio_cache.items()):
+                if now >= expiry or (key[0] == voice and key[:3] != prompt_key):
+                    del self.audio_cache[key]
+            cached = self.audio_cache.get(cache_key)
+            if cached is not None:
+                self.audio_cache.move_to_end(cache_key)
+                return cached[1], {"cache": 0}
+
+            request = dict(self._prompt_request(path, prompt_key), text=text, speed=speed)
             try:
-                profile = json.loads((self.profiles / f"{voice}.json").read_text(encoding="utf-8"))
-            except FileNotFoundError as error:
-                raise HTTPException(404, "voice_unavailable") from error
-            request = {"id": voice, "text": text, "speed": speed, "language": profile["language"]}
-            if self.active_prompt != voice or not self.process or self.process.poll() is not None:
-                request["audio"] = profile["audio"]
-                request["transcript"] = " ".join(PHRASES[profile["language"]])
-            reply = self._call(request)
-            self.active_prompt = voice
-            return base64.b64decode(reply["wav"], validate=True)
+                warm = self.process and self.process.poll() is None
+                reply = self._call(request, timeout=120 if warm else 180, cancel=cancel)
+            except (OSError, HTTPException, subprocess.SubprocessError) as error:
+                if self.device == "cpu" or (isinstance(error, HTTPException) and error.status_code == 499):
+                    raise
+                self._restore_cpu()
+                raise HTTPException(503, "voice_lab_cuda_fallback") from error
+            self._remember_prompt(prompt_key)
+            wav = base64.b64decode(reply["wav"], validate=True)
+            if len(wav) <= MAX_CACHED_BYTES:
+                self.audio_cache[cache_key] = (monotonic() + CACHE_LIFETIME, wav)
+                if len(self.audio_cache) > MAX_CACHED_CLIPS:
+                    self.audio_cache.popitem(last=False)
+            return wav, reply.get("timings", {})
         finally:
             self.lock.release()

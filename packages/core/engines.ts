@@ -102,16 +102,32 @@ const localSpeech: TTSEngine = {
   async start({ text, synthesisText, voice, speed, volume, sink, output, title, source, sample, platform, authorColor }, signal) {
     const clip = output === 'obs' ? crypto.randomUUID() : undefined;
     if (!clip) unlockAudio();
-    const response = await request('/speech' + (clip ? '?clip=' + clip : ''), {
+    const requested = performance.now();
+    const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(voice.engine === 'personal' ? 185_000 : 60_000)]);
+    const fetchSpeech = () => request('/speech' + (clip ? '?clip=' + clip : ''), {
       method: 'POST', body: JSON.stringify({ text: synthesisText ?? text, voice: voice.id, speed, engine: voice.engine, sample: Boolean(sample), speaker: voice.speaker ?? 0 }),
-      headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.any([signal, AbortSignal.timeout(voice.engine === 'personal' ? 125_000 : 60_000)]),
+      headers: { 'Content-Type': 'application/json' }, signal: requestSignal,
+    });
+    // A skipped personal clip may still be releasing its worker on the service.
+    const response = await fetchSpeech().catch(async (error: unknown) => {
+      if (voice.engine !== 'personal' || !(error instanceof Error) || error.message !== 'busy') throw error;
+      await new Promise<void>(resolve => setTimeout(resolve, 350));
+      requestSignal.throwIfAborted();
+      return fetchSpeech();
     });
     signal.throwIfAborted();
-    if (clip) return overlayPlayback({ id: clip, route: 'obs', title, text, source, gain: volume, platform, authorColor }, signal);
+    const times = new Map(Array.from((response.headers.get('Server-Timing') ?? '').matchAll(/(synthesis|startup|load|prompt|generate|cache);dur=(\d+(?:\.\d+)?)/g),
+      ([, name, value]) => [name, Number(value)]));
+    const timing: NonNullable<Playback['timing']> = { request: performance.now() - requested, engine: times.get('synthesis'),
+      startup: times.get('startup'), load: times.get('load'), prompt: times.get('prompt'), generate: times.get('generate'), cached: times.has('cache') };
+    if (clip) return { ...overlayPlayback({ id: clip, route: 'obs', title, text, source, gain: volume, platform, authorColor }, signal), timing };
     const wav = await response.arrayBuffer();
     signal.throwIfAborted();
+    timing.request = performance.now() - requested;
     const audioContext = context! as AudioContext & { setSinkId?(deviceId: string): Promise<void> };
+    const decoding = performance.now();
     const buffer = await audioContext.decodeAudioData(wav);
+    timing.decode = performance.now() - decoding;
     signal.throwIfAborted();
     if (typeof audioContext.setSinkId === 'function') await audioContext.setSinkId(sink);
     signal.throwIfAborted();
@@ -168,7 +184,7 @@ const localSpeech: TTSEngine = {
     signal.addEventListener('abort', stop, { once: true });
     resume();
     return {
-      done, stop, resume,
+      done, stop, resume, timing,
       pause: () => {
         if (!node) return;
         elapsed += audioContext.currentTime - started;

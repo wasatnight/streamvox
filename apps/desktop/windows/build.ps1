@@ -72,7 +72,7 @@ try {
 } finally {
     Pop-Location
 }
-$installer = Get-Item -LiteralPath (Join-Path $output 'StreamVox-0.2.0-beta.3-Windows-x64-Setup.exe')
+$installer = Get-Item -LiteralPath (Join-Path $output 'StreamVox-0.2.0-beta.5-Windows-x64-Setup.exe')
 $digest = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
 "$digest  $($installer.Name)" | Set-Content -LiteralPath ($installer.FullName + '.sha256') -Encoding ascii
 $installer

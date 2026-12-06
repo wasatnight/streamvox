@@ -12,6 +12,7 @@ from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel, Field
 from websockets.asyncio.client import connect
 from websockets.exceptions import WebSocketException
+import tiktok_alerts
 
 HOST, PORT = "127.0.0.1", 21213
 router = APIRouter(prefix="/v1/tiktok")
@@ -34,23 +35,22 @@ def identifier(value):
     return value if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", value) else ""
 
 
-def normalize(frame, language):
+def parse(frame):
     try:
         envelope = json.loads(frame)
     except (ValueError, TypeError, RecursionError):
         return None
-    if not isinstance(envelope, dict) or envelope.get("event") != "chat":
+    if not isinstance(envelope, dict):
         return None
-    data = envelope.get("data")
-    if not isinstance(data, dict):
+    kind, data = envelope.get("event"), envelope.get("data")
+    if kind not in ("chat", "follow", "gift") or not isinstance(data, dict):
         return None
     user = data.get("user") or {}
     common = data.get("common") or {}
     if not isinstance(user, dict) or not isinstance(common, dict):
         return None
-    text = data.get("comment")
     login = identifier(data.get("uniqueId") or user.get("uniqueId"))
-    if not login or not isinstance(text, str) or not text.strip():
+    if not login:
         return None
     name = data.get("nickname") or user.get("nickname")
     sender = name.strip()[:80] if isinstance(name, str) and name.strip() else login
@@ -65,6 +65,20 @@ def normalize(frame, language):
         sent = now
     if sent < now - 30_000:
         return None
+    return kind, data, user, login, sender, room, message_id, sent
+
+
+def normalize(frame, language):
+    return chat(parse(frame), language)
+
+
+def chat(event, language):
+    if not event or event[0] != "chat":
+        return None
+    _, data, user, login, sender, room, message_id, sent = event
+    text = data.get("comment")
+    if not isinstance(text, str) or not text.strip():
+        return None
     roles = ["viewer"]
     if data.get("isModerator") is True or user.get("isModerator") is True:
         roles.append("mod")
@@ -73,6 +87,17 @@ def normalize(frame, language):
     return {"id": f"tiktok:{room}:{message_id}", "source": "tiktok", "platform": "tiktok", "channel": room,
             "user": sender, "login": login, "roles": roles, "text": text[:2000], "date": sent, "language": language,
             "metadata": {"event": "chat"}}
+
+
+def gift_details(data):
+    gift = data.get("gift")
+    gift = gift if isinstance(gift, dict) else {}
+    gift_type = data.get("giftType", gift.get("giftType"))
+    if str(gift_type) == "1" and data.get("repeatEnd") not in (True, 1, "1", "true"):
+        return None
+    title = data.get("giftName") or gift.get("name")
+    count = data.get("repeatCount")
+    return (title.strip()[:80] if isinstance(title, str) else "", min(count, 99999) if type(count) is int and count > 0 else 1)
 
 
 class Session:
@@ -93,14 +118,26 @@ class Session:
         return {"state": self.state, "error": self.error, "epoch": self.epoch, "cursor": self.cursor, "events": fresh}
 
     def receive(self, raw, language):
-        message = normalize(raw, language)
-        if not message or message["id"] in self.seen:
+        event = parse(raw)
+        if not event:
             return
-        self.seen[message["id"]] = None
+        kind, data, _, _, sender, room, message_id, _ = event
+        message = chat(event, language)
+        gift = gift_details(data) if kind == "gift" else ("", 1)
+        if (kind == "chat" and message is None) or gift is None:
+            return
+        key = (kind, room, message_id)
+        if key in self.seen:
+            return
+        self.seen[key] = None
         if len(self.seen) > 2000:
             del self.seen[next(iter(self.seen))]
-        self.cursor += 1
-        self.events.append((self.cursor, message))
+        if message:
+            self.cursor += 1
+            self.events.append((self.cursor, message))
+        else:
+            title, count = gift
+            tiktok_alerts.alerts.enqueue(kind, sender, language, title or ("un regalo" if language == "es" else "a gift"), count)
 
     async def run(self, language):
         delay = 1

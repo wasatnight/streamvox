@@ -76,7 +76,7 @@ export class Moderator {
   }
 }
 
-export type QueueItem = { message: ChatMessage; text: string; authorColor?: string };
+export type QueueItem = { message: ChatMessage; text: string; authorColor?: string; queuedAt?: number; moderationMs?: number };
 export function fresh(items: QueueItem[], expirySeconds: number, now = Date.now()) {
   return items.filter(item => now - item.message.date < expirySeconds * 1000);
 }

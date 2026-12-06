@@ -1,4 +1,5 @@
 """StreamVox local voice service and manual cloud previews."""
+import asyncio
 from collections import OrderedDict
 from contextlib import contextmanager
 import hashlib
@@ -9,6 +10,7 @@ from pathlib import Path
 from typing import Literal
 import sqlite3
 import threading
+from time import perf_counter
 import urllib.request
 import wave
 from uuid import UUID
@@ -18,14 +20,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 import kick_relay
 import obs
 import tikfinity
+import tiktok_alerts
 import twitch
 from piper_models import PiperModels, available as piper_available
 from voice_apis import LocalVoice, VoiceApis
 from voice_catalog import SAMPLE_TEXTS, VOICES, kokoro_voices
-from voice_lab import MAX_BODY as VOICE_LAB_BODY, Recording, VoiceLab
+from voice_lab import MAX_BODY as VOICE_LAB_BODY, Recording, VoiceDevice, VoiceLab
 
 DATA = Path(os.getenv("STREAMVOX_DATA", Path(__file__).resolve().parents[2] / ".runtime" / "data"))
 BASE = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/"
@@ -45,14 +49,17 @@ DESKTOP_WEB = os.getenv("STREAMVOX_WEB_DIST")
 DESKTOP_SESSION = os.getenv("STREAMVOX_DESKTOP_SESSION", "")
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 obs.bridge.configure_storage(DATA / "obs-link")
+tiktok_alerts.configure(DATA / "tiktok-alerts")
 app.include_router(obs.router)
 app.include_router(twitch.router)
 app.include_router(kick_relay.router)
 app.include_router(tikfinity.router)
+app.include_router(tiktok_alerts.router)
 if DESKTOP_WEB:
     ORIGINS.add("http://127.0.0.1:4783")
     app.mount("/app", StaticFiles(directory=DESKTOP_WEB, html=True))
-app.add_middleware(CORSMiddleware, allow_origins=list(ORIGINS), allow_methods=["GET", "POST", "DELETE"], allow_headers=["Content-Type", "X-StreamVox"])
+app.add_middleware(CORSMiddleware, allow_origins=list(ORIGINS), allow_methods=["GET", "POST", "DELETE"],
+                   allow_headers=["Content-Type", "X-StreamVox"], expose_headers=["Server-Timing"])
 lock = threading.Lock()
 job = {"downloading": False, "received": 0, "error": None}
 engine = None
@@ -69,7 +76,7 @@ async def local_boundary(request: Request, call_next):
     host = request.headers.get("host")
     origin = request.headers.get("origin", "")
     callback = request.method == "GET" and request.url.path == "/v1/twitch/callback"
-    source = request.url.path in {"/obs", "/obs.js", "/obs.css", "/obs/receiver"} or request.url.path.startswith(("/obs/audio/", "/obs/platforms/"))
+    source = request.url.path in {"/obs", "/obs.js", "/obs.css", "/obs/receiver"} or request.url.path.startswith(("/obs/audio/", "/obs/platforms/", "/obs/alert-media/"))
     studio_page = DESKTOP_WEB and request.method in {"GET", "HEAD"} and request.url.path.startswith("/app/")
     if host != "127.0.0.1:4783" and not (callback and host == "localhost:4783"):
         return JSONResponse({"detail": "local_only"}, 403)
@@ -83,7 +90,12 @@ async def local_boundary(request: Request, call_next):
             return JSONResponse({"detail": "client_required"}, 403)
     if request.method == "POST":
         length = request.headers.get("content-length", "0")
-        limit = VOICE_LAB_BODY if request.url.path == "/v1/voice-lab/profiles" else 8192
+        if request.url.path == "/v1/voice-lab/profiles":
+            limit = VOICE_LAB_BODY
+        elif request.url.path in {f"/v1/tiktok/alerts/{kind}/media/{slot}" for kind in tiktok_alerts.DEFAULT_TEXT for slot in tiktok_alerts.SLOTS}:
+            limit = tiktok_alerts.MEDIA_LIMIT
+        else:
+            limit = 8192
         if request.headers.get("transfer-encoding") or not length.isdecimal() or int(length) > limit:
             return JSONResponse({"detail": "body_too_large"}, 413)
     response = await call_next(request)
@@ -91,8 +103,9 @@ async def local_boundary(request: Request, call_next):
     if studio_page:
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-            "object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+            "media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; frame-src 'none'"
         )
+        response.headers["Permissions-Policy"] = "microphone=(self), camera=()"
         response.headers["Referrer-Policy"] = "no-referrer"
     return response
 
@@ -216,6 +229,29 @@ def voice_lab_status():
 @app.post("/v1/voice-lab/model", status_code=202)
 def voice_lab_setup():
     return voice_lab.install()
+
+
+@app.post("/v1/voice-lab/acceleration", status_code=202)
+def install_voice_lab_acceleration():
+    return voice_lab.install_cuda()
+
+
+class VoiceLabDevice(BaseModel):
+    device: VoiceDevice
+
+
+@app.post("/v1/voice-lab/device")
+def voice_lab_device(config: VoiceLabDevice):
+    return voice_lab.configure_device(config.device)
+
+
+class VoiceLabWarm(BaseModel):
+    voice: UUID | None = None
+
+
+@app.post("/v1/voice-lab/warm", status_code=202)
+def voice_lab_warm(config: VoiceLabWarm | None = None):
+    return voice_lab.warm(config.voice if config else None)
 
 
 @app.post("/v1/voice-lab/profiles", status_code=201)
@@ -372,7 +408,26 @@ def kokoro_wave(payload):
 
 
 @app.post("/v1/speech")
-def synthesize(payload: Synthesis, clip: UUID | None = None):
+async def synthesize_http(request: Request, payload: Synthesis, clip: UUID | None = None):
+    if payload.engine != "personal":
+        return await run_in_threadpool(synthesize, payload, clip)
+    cancel = threading.Event()
+
+    async def watch_disconnect():
+        while not await request.is_disconnected():
+            await asyncio.sleep(.1)
+        cancel.set()
+
+    watcher = asyncio.create_task(watch_disconnect())
+    try:
+        return await run_in_threadpool(synthesize, payload, clip, cancel)
+    finally:
+        cancel.set()
+        watcher.cancel()
+
+
+def synthesize(payload: Synthesis, clip: UUID | None = None, cancel=None):
+    started = perf_counter()
     if not payload.text.strip() or (payload.engine == "kokoro" and payload.voice not in VOICES):
         raise HTTPException(422, "invalid_voice_or_text")
     if payload.engine == "azure" and (clip or not payload.sample or payload.text not in SAMPLE_TEXTS):
@@ -385,6 +440,7 @@ def synthesize(payload: Synthesis, clip: UUID | None = None):
     if payload.engine == "kokoro" and not installed():
         raise HTTPException(409, "model_missing")
     cache_key = (payload.engine, payload.voice, payload.speaker, payload.text, payload.speed)
+    timings = {}
     try:
         if payload.engine == "kokoro" and cacheable:
             cache_key += (selected_kokoro_model()[1], signatures())
@@ -392,6 +448,7 @@ def synthesize(payload: Synthesis, clip: UUID | None = None):
             wav_bytes = sample_cache.get(cache_key) if cacheable else None
             if wav_bytes:
                 sample_cache.move_to_end(cache_key)
+                timings["cache"] = 0
         if not wav_bytes:
             if payload.engine == "kokoro":
                 wav_bytes = kokoro_wave(payload)
@@ -400,7 +457,7 @@ def synthesize(payload: Synthesis, clip: UUID | None = None):
             elif payload.engine == "api-local":
                 wav_bytes = voice_apis.synthesize_local(payload.voice, payload.text, payload.speed)
             elif payload.engine == "personal":
-                wav_bytes = voice_lab.synthesize(payload.voice, payload.text, payload.speed)
+                wav_bytes, timings = voice_lab.synthesize_measured(payload.voice, payload.text, payload.speed, cancel)
             else:
                 wav_bytes = voice_apis.preview_azure(payload.voice, payload.text, payload.speed)
             if cacheable and len(wav_bytes) <= 1024 * 1024:
@@ -408,10 +465,15 @@ def synthesize(payload: Synthesis, clip: UUID | None = None):
                     sample_cache[cache_key] = wav_bytes
                     if len(sample_cache) > 48:
                         sample_cache.popitem(last=False)
+        if cancel is not None and cancel.is_set():
+            raise HTTPException(499, "voice_lab_cancelled")
+        timings["synthesis"] = (perf_counter() - started) * 1000
+        header = ", ".join(f"{name};dur={value:.1f}" for name, value in timings.items()
+                           if name in {"synthesis", "startup", "load", "prompt", "generate", "encode", "cache"})
         if clip:
             obs.bridge.stage(clip, wav_bytes)
-            return Response(status_code=204)
-        return Response(wav_bytes, media_type="audio/wav")
+            return Response(status_code=204, headers={"Server-Timing": header})
+        return Response(wav_bytes, media_type="audio/wav", headers={"Server-Timing": header})
     except HTTPException:
         raise
     except Exception as error:

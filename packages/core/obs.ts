@@ -26,11 +26,14 @@ export function overlayPlayback(initial: Omit<Item, 'state' | 'wave'>, signal: A
   let settled: () => void;
   let failed: (reason: Error) => void;
   const done = new Promise<void>((resolve, reject) => { settled = resolve; failed = reject; });
+  let confirmStart: (at: number | null) => void;
+  const startedAt = item.route === 'obs' ? new Promise<number | null>(resolve => { confirmStart = resolve; }) : undefined;
   const close = (error?: Error) => {
     if (closed) return;
     closed = true;
     clearTimeout(timer);
     signal.removeEventListener('abort', stop);
+    confirmStart?.(null);
     if (item.route === 'obs') feedback = null;
     if (!writing) sendStop();
     if (error) failed(error);
@@ -54,6 +57,7 @@ export function overlayPlayback(initial: Omit<Item, 'state' | 'wave'>, signal: A
       if (item.route === 'obs') {
         feedback = result.feedback;
         if (feedback?.state === 'playing' || feedback?.state === 'paused') started = true;
+        if (feedback?.state === 'playing') confirmStart(performance.now());
         if (feedback?.state === 'ended') close();
         else if (feedback?.state === 'error' || (!started && performance.now() - created > 6000)) close(Error('obs_playback'));
       }
@@ -71,7 +75,7 @@ export function overlayPlayback(initial: Omit<Item, 'state' | 'wave'>, signal: A
     void tick();
   }
   return {
-    done, stop,
+    done, stop, startedAt,
     pause: () => { item.state = 'paused'; void tick(); },
     resume: () => { item.state = 'playing'; void tick(); },
     setVolume: gain => { item.gain = gain; },

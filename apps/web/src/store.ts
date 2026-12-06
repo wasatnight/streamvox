@@ -34,6 +34,7 @@ type Store = Preferences & {
   chat: HistoryItem[]; queue: QueueItem[]; auto: boolean; simulating: boolean; muted: boolean;
   state: Status; track: Track | null; previous: Track | null; engineId: EngineId | null;
   browser: Voice[]; catalog: Voice[] | null; modelStatus: ModelStatus | null; error: string; latency: number | null;
+  latencyDetail: (NonNullable<Playback['timing']> & { queue?: number; moderation?: number; obsStart?: number }) | null;
   twitch: Omit<TwitchConnection, 'events' | 'epoch' | 'cursor'> | null;
   kick: Omit<KickConnection, 'events' | 'epoch' | 'cursor'> | null;
   tiktok: Omit<TikTokConnection, 'events' | 'epoch' | 'cursor'> | null;
@@ -97,7 +98,19 @@ export const useStudio = create<Store>()(persist((set, get) => {
           return Array.from(samples.filter((_, index) => index % 8 === 0));
         });
       }
-      set({ state: 'playing', latency: voice.engine !== 'browser' ? Math.round(performance.now() - started) : null });
+      const timing = session.playback.timing;
+      set({
+        state: 'playing', latency: voice.engine !== 'browser' ? Math.round(performance.now() - started) : null,
+        latencyDetail: timing ? {
+          ...timing, queue: queuedItem?.queuedAt === undefined ? undefined : started - queuedItem.queuedAt,
+          moderation: queuedItem?.moderationMs,
+        } : null,
+      });
+      void session.playback.startedAt?.then(at => {
+        if (at === null || active !== session) return;
+        const detail = get().latencyDetail;
+        if (detail) set({ latencyDetail: { ...detail, obsStart: at - started } });
+      });
       await session.playback.done;
       if (active !== session) return;
       set({ previous: track });
@@ -143,7 +156,7 @@ export const useStudio = create<Store>()(persist((set, get) => {
     kickLanguage: 'es', kick: null,
     tiktokLanguage: 'es', tiktokExperimental: false, tiktok: null,
     chat: [], queue: [], auto: false, simulating: false, muted: false,
-    state: 'idle', track: null, previous: null, engineId: null, browser: [], catalog: null, modelStatus: null, error: '', latency: null,
+    state: 'idle', track: null, previous: null, engineId: null, browser: [], catalog: null, modelStatus: null, error: '', latency: null, latencyDetail: null,
     prefs(partial) {
       set(partial);
       if (active?.output === 'desktop' && partial.volume !== undefined) active.playback?.setVolume(partial.volume);
@@ -152,9 +165,13 @@ export const useStudio = create<Store>()(persist((set, get) => {
     receive(message) {
       const state = get();
       const authorColor = authorColors.assign(message);
+      const received = performance.now();
       const decision = moderator.apply(message, state.rules);
+      const queuedAt = performance.now();
       const clean = fresh(state.queue, state.expiry);
-      const queue = decision.ok ? enqueue(clean, { message, text: decision.text, authorColor }, state.limit, state.priority) : clean;
+      const queue = decision.ok ? enqueue(clean, {
+        message, text: decision.text, authorColor, queuedAt, moderationMs: queuedAt - received,
+      }, state.limit, state.priority) : clean;
       const reason = !decision.ok ? decision.reason : queue ? undefined : 'queueFull';
       set({ queue: queue ?? clean, chat: [...state.chat, { message, authorColor, reason, speech: decision.ok ? decision.text : undefined }].slice(-100) });
       if (state.auto) next();

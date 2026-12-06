@@ -33,6 +33,10 @@ Elige español o inglés y selecciona el **Micrófono**. Si la lista solo muestr
 
 La síntesis y las grabaciones se quedan en la PC. Elimina una voz y su referencia desde **Biblioteca de voces → Detalles de la voz → Quitar voz**. La latencia depende de la CPU y de la longitud del mensaje. [Modelo Qwen3‑TTS 0.6B Base](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base).
 
+En Windows, acepta el permiso de StreamVox al usar el micrófono en Voice Lab. Si Windows tiene bloqueado el acceso de las aplicaciones de escritorio, habilítalo en **Configuración → Privacidad y seguridad → Micrófono**. Pulsa **Cargar modelo** antes de empezar el directo para adelantar la carga del motor.
+
+El modo inicial usa CPU y FP32. Para probar CUDA FP32, configura `STREAMVOX_VOICE_LAB_CUDA_PYTHON` con el ejecutable de un entorno CUDA que ya tenga Qwen‑TTS 0.1.1. Selecciona **NVIDIA CUDA · FP32 experimental** en el panel del motor. La aplicación comprueba la GPU y la memoria antes de cambiar. Si falla la síntesis en GPU, vuelve a CPU. [Auditoría de latencia](PERFORMANCE.md).
+
 ## Reproducir o mostrar la voz en OBS
 
 1. Abre **Integraciones → OBS** y pulsa **Crear URL de fuente**. Copia la URL privada completa, incluido el fragmento.
@@ -51,6 +55,14 @@ Puedes generar una URL de **Solo audio** que mantiene la señal y oculta el recu
 2. En **Integraciones → TikTok LIVE**, marca **Habilitar TikTok LIVE experimental**, elige el idioma y pulsa **Conectar a TikFinity**.
 3. Envía un comentario al directo. Comprueba que aparezca en **Chat del estudio** con la etiqueta TikTok LIVE y que pase por los filtros y la cola de voz. **Conectado a TikFinity** indica que StreamVox abrió el enlace local. El primer comentario confirma la recepción desde el directo.
 
-StreamVox lee la [API local documentada por TikFinity](https://tikfinity.zerody.one/tiktok/dapi), en el puerto 21213 de la misma PC. Lee solo comentarios y mantiene los eventos recientes en memoria. La cuenta y el directo se gestionan desde TikFinity. Cuando el proveedor se cierra, el conector reintenta hasta que selecciones **Desconectar TikTok LIVE**.
+StreamVox lee la [API local documentada por TikFinity](https://tikfinity.zerody.one/tiktok/obsoverlays), en el puerto 21213 de la misma PC. Recibe comentarios, nuevos seguidores y regalos. La cuenta y el directo se gestionan desde TikFinity. Cuando el proveedor se cierra, el conector reintenta hasta que selecciones **Desconectar TikTok LIVE**.
+
+### Alertas de seguidores y regalos
+
+1. En **Integraciones → TikTok LIVE → Alertas de TikTok LIVE**, elige **Nuevo seguidor** o **Regalos de TikTok**. Escribe el texto, ajusta la duración y el volumen, y sube un video MP4 o WebM y un sonido MP3, WAV u OGG. Puedes usar `{usuario}` y, en regalos, `{regalo}` y `{cantidad}`.
+2. Activa la alerta y guarda la regla. Los archivos se guardan en el equipo al elegirlos. Cuando se adjunta un sonido independiente, el video se reproduce silenciado.
+3. Usa **Vista previa** para probar en el estudio. Para **Probar en OBS**, abre la fuente de navegador ya configurada por StreamVox y recarga la página de esa fuente si estaba abierta desde una versión anterior. La vista previa y la prueba en OBS funcionan aunque la regla esté desactivada para el directo.
+
+Las alertas de regalos se muestran al cerrar una racha y usan la cantidad final. La fuente puede reproducir un sonido de alerta mientras sigue leyendo el chat. Las alertas funcionan con los regalos nativos que recibe TikFinity. Los pagos de servicios externos requieren su propio conector.
 
 El [catálogo público de TikTok](https://developers.tiktok.com/) y la [lista pública de eventos](https://developers.tiktok.com/docs/en/webhooks-events) revisados no documentan una suscripción general a comentarios LIVE. [TikTokLive](https://github.com/isaackogan/TikTokLive) y [TikTok-Live-Connector](https://github.com/zerodytrash/TikTok-Live-Connector) documentan clientes de terceros para el servicio interno de TikTok. StreamVox consume la interfaz local de TikFinity. La prueba con un directo real queda pendiente.

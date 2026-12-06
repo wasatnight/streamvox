@@ -27,6 +27,8 @@ export type Voice = {
 };
 export type Playback = {
   pause(): void; resume(): void; stop(): void; setVolume(value: number): void; done: Promise<void>;
+  timing?: { request: number; decode?: number; engine?: number; startup?: number; load?: number; prompt?: number; generate?: number; cached: boolean };
+  startedAt?: Promise<number | null>;
 };
 export interface TTSEngine {
   start(request: { text: string; synthesisText?: string; voice: Voice; speed: number; volume: number; sink: string; output: OutputRoute; title: string; source: string; sample?: boolean; platform?: Platform; authorColor?: string }, signal: AbortSignal): Promise<Playback>;

@@ -95,6 +95,7 @@ test.describe('OBS browser audio output', () => {
     await page.getByRole('button', { name: 'Silencio de emergencia' }).click();
     await expect(source.locator('#on-air')).toBeHidden();
     await page.getByRole('link', { name: 'Integraciones' }).click();
+    await expect(page.getByText('Inicio confirmado en OBS', { exact: true })).toBeVisible();
     await page.getByRole('radio', { name: /^Escritorio/ }).check();
     await page.reload();
     await expect(level).toHaveValue('-16');

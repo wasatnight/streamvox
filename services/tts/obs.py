@@ -11,6 +11,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
+import tiktok_alerts
 
 router = APIRouter()
 STATIC = Path(__file__).with_name("obs_source")
@@ -39,6 +40,7 @@ class Receiver(BaseModel):
     state: Literal["idle", "playing", "paused", "ended", "error"] = "idle"
     peak: float = Field(default=0, ge=0, le=2)
     wave: list[float] = Field(default_factory=list, max_length=32)
+    alert: UUID | None = None
 
 
 def wave_values(values):
@@ -138,7 +140,11 @@ class Bridge:
             item.wave = wave_values(item.wave)
             self.receiver = item
             self.receiver_until = time.monotonic() + 4
-            return {"active": True, "playback": self.playback}
+            result = {"active": True, "playback": self.playback}
+            alert = tiktok_alerts.alerts.poll(str(item.alert))
+            if alert:
+                result["alert"] = alert
+            return result
 
     def audio(self, request, clip, consumer):
         with self.lock:
@@ -197,3 +203,21 @@ def receiver(request: Request, item: Receiver):
 @router.get("/obs/audio/{clip}")
 def audio(request: Request, clip: UUID, consumer: UUID):
     return Response(bridge.audio(request, clip, consumer), media_type="audio/wav", headers=SECURE)
+
+
+@router.get("/obs/alert-media/{kind}/{slot}")
+def alert_media(request: Request, kind: tiktok_alerts.Kind, slot: tiktok_alerts.Slot, consumer: UUID):
+    with bridge.lock:
+        bridge.authenticate(request)
+        bridge.cleanup()
+        if not bridge.receiver or bridge.receiver.id != consumer:
+            raise HTTPException(403, "obs_receiver")
+        return tiktok_alerts.alerts.asset(kind, slot)
+
+
+@router.post("/v1/obs/alert-test/{kind}", status_code=204)
+def test_alert(kind: tiktok_alerts.Kind, language: Literal["es", "en"] = "es"):
+    if not bridge.studio_status()["attached"]:
+        raise HTTPException(409, "obs_unavailable")
+    tiktok_alerts.alerts.enqueue(kind, "LunaPixel", language, "Rosa", 3, test=True)
+    return Response(status_code=204)

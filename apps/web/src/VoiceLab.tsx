@@ -5,9 +5,16 @@ import { localRequest, postLocal } from '../../../packages/core/local-api';
 import type { Language, Voice } from '../../../packages/types';
 import { displayLanguage, errorText, useCopy } from './i18n';
 import { PageTitle } from './Shared';
-import { keyFor, refreshVoiceCatalog, useStudio } from './store';
+import { currentVoices, keyFor, refreshVoiceCatalog, useStudio } from './store';
 
-type LabStatus = { installed: boolean; stage: 'idle' | 'dependencies' | 'model'; error: string | null; phrases: Record<Language, string[]> };
+type VoiceDevice = 'cpu' | 'cuda' | 'cuda-graphs';
+type LabStatus = {
+  installed: boolean; stage: 'idle' | 'dependencies' | 'model' | 'warming'; error: string | null;
+  phrases: Record<Language, string[]>; device: VoiceDevice; cudaRuntime: boolean; cudaGraphsRuntime?: boolean; warm: boolean;
+  gpu?: { name?: string; freeMiB?: number }; deviceError?: string;
+  cudaPackage?: { available: boolean; stage: 'idle' | 'downloading' | 'verifying'; error: string | null };
+  preparedVoices?: string[];
+};
 const rate = 24_000;
 const seconds = 9;
 
@@ -85,6 +92,7 @@ export function VoiceLab() {
   const [recording, setRecording] = useState<'idle' | 'permission' | 'recording' | 'checking'>('idle');
   const [saving, setSaving] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [engineError, setEngineError] = useState('');
   const [error, setError] = useState('');
   const [saved, setSaved] = useState<Voice | null>(null);
   const active = useRef<AbortController | null>(null);
@@ -139,6 +147,11 @@ export function VoiceLab() {
   const microphones = inputs?.filter(device => device.deviceId && device.deviceId !== 'default' && device.deviceId !== 'communications') ?? [];
   const showDiscovery = !inputs?.some(device => device.label) && Boolean(navigator.mediaDevices?.getUserMedia);
   const microphoneMissing = Boolean(microphone) && !microphones.some(device => device.deviceId === microphone);
+  const voices = currentVoices(s);
+  const selectedVoice = voices.find(voice => voice.engine === 'personal' && keyFor(voice) === s.voiceIds[language])
+    ?? voices.find(voice => voice.engine === 'personal' && keyFor(voice) === s.voiceIds[s.language]);
+  const needsPreload = Boolean(selectedVoice && !status?.preparedVoices?.includes(selectedVoice.id));
+  const cudaPackage = status?.cudaPackage;
 
   const discoverMicrophones = async () => {
     if (active.current || !navigator.mediaDevices?.getUserMedia) return;
@@ -165,10 +178,11 @@ export function VoiceLab() {
       if (!controller.signal.aborted) setDetecting(false);
     }
   };
-  const prepare = async () => {
-    setError(''); setStarting(true);
-    try { setStatus(await postLocal<LabStatus>('/voice-lab/model')); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : 'voice_lab_setup'); }
+  const engineAction = async (action: 'model' | 'warm' | 'device' | 'acceleration', device?: VoiceDevice) => {
+    setEngineError(''); setStarting(true);
+    const payload = device ? { device } : action === 'warm' && selectedVoice ? { voice: selectedVoice.id } : undefined;
+    try { setStatus(await postLocal<LabStatus>('/voice-lab/' + action, payload, AbortSignal.timeout(70_000))); }
+    catch (reason) { setEngineError(reason instanceof Error ? reason.message : 'voice_lab_setup'); }
     finally { setStarting(false); }
   };
   const record = async () => {
@@ -196,6 +210,7 @@ export function VoiceLab() {
           ['NotFoundError', 'OverconstrainedError'].includes(reason.name);
         if (missing) await refreshInputs(controller.signal);
         if (!controller.signal.aborted) setError(missing ? 'voice_lab_mic_missing' : reason instanceof DOMException && reason.name === 'NotAllowedError' ? 'voice_lab_permission' :
+          reason instanceof DOMException && reason.name === 'NotReadableError' ? 'voice_lab_mic_unreadable' :
           reason instanceof Error && reason.message.startsWith('recording_') ? reason.message : 'voice_lab_mic');
       }
     } finally {
@@ -313,13 +328,40 @@ export function VoiceLab() {
         <h2 id="lab-engine-title">{t('Motor de voz local', 'Local voice engine')}</h2>
         <p>{t('Qwen3‑TTS sintetiza tu voz en esta PC. Las grabaciones se guardan aquí cuando creas tu voz.', 'Qwen3-TTS synthesizes your voice on this PC. Recordings are saved here when you create your voice.')}</p>
         <p role="status" className="hint">{!status ? t('Esperando el servicio local de StreamVox.', 'Waiting for the StreamVox local service.') :
-          status.installed ? t('Motor listo. En CPU, la síntesis puede tardar varios segundos.', 'Engine ready. On a CPU, synthesis can take several seconds.') :
+          status.stage === 'warming' ? t('Preparando el motor de voz…', 'Preparing the voice engine…') :
+          status.installed && status.warm && selectedVoice && !needsPreload ? t(selectedVoice.name + ' está lista', selectedVoice.name + ' is ready') :
+          status.installed && status.warm ? t('Modelo cargado', 'Model loaded') :
+          status.installed ? t('Motor instalado. Puedes cargar el modelo antes del directo.', 'Engine installed. You can load the model before going live.') :
           status.stage === 'dependencies' ? t('Instalando las dependencias…', 'Installing dependencies…') :
           status.stage === 'model' ? t('Descargando y cargando el modelo…', 'Downloading and loading the model…') :
           t('La primera preparación descarga varios GB de modelo y dependencias.', 'The first setup downloads several GB of model files and dependencies.')}</p>
         {status && !status.installed && <button type="button" className="button secondary" disabled={starting || status.stage !== 'idle'}
-          onClick={() => void prepare()}><Download size={17} />{t('Preparar motor', 'Prepare engine')}</button>}
-        {status?.error && <p className="form-error" role="alert">{errorText(status.error, t)}</p>}
+          onClick={() => void engineAction('model')}><Download size={17} />{t('Preparar motor', 'Prepare engine')}</button>}
+        {cudaPackage?.available && !status?.cudaGraphsRuntime && <div className="lab-acceleration">
+          <button type="button" className="button secondary" disabled={starting || cudaPackage.stage !== 'idle'}
+            onClick={() => void engineAction('acceleration')}><Download size={17} />
+            {cudaPackage.error ? t('Reintentar descarga NVIDIA', 'Retry NVIDIA download') : t('Descargar aceleración NVIDIA', 'Download NVIDIA acceleration')}
+          </button>
+          <p className="hint" role="status">{cudaPackage.stage === 'downloading' ? t('Descargando e instalando los componentes…', 'Downloading and installing components…')
+            : cudaPackage.stage === 'verifying' ? t('Comprobando CUDA…', 'Checking CUDA…')
+            : t('Descarga opcional de varios GB. Usa el mismo modelo de voz.', 'Optional download of several GB. It uses the same voice model.')}</p>
+        </div>}
+        {status?.installed && <>
+          <label>{t('Procesador de voces propias', 'Personal voice processor')}
+            <select value={status.device ?? 'cpu'} disabled={starting || status.stage !== 'idle' || s.state !== 'idle'} onChange={event =>
+              void engineAction('device', event.target.value as VoiceDevice)}>
+              <option value="cpu">{t('CPU · calidad FP32', 'CPU · FP32 quality')}</option>
+              <option value="cuda" disabled={!status.cudaRuntime}>{t('NVIDIA CUDA · FP32 experimental', 'NVIDIA CUDA · experimental FP32')}</option>
+              {status.cudaGraphsRuntime && <option value="cuda-graphs">{t('NVIDIA CUDA · rápido (experimental)', 'NVIDIA CUDA · fast (experimental)')}</option>}
+            </select>
+          </label>
+          {status.device !== 'cpu' && status.gpu?.name && <p className="hint">{status.gpu.name}</p>}
+          {!status.cudaRuntime && !cudaPackage?.available && <p className="hint">{t('El paquete rápido requiere una GPU NVIDIA compatible.', 'The acceleration package requires a compatible NVIDIA GPU.')}</p>}
+          {(!status.warm || needsPreload) && <button type="button" className="button secondary" disabled={starting || status.stage !== 'idle' || s.state !== 'idle'}
+            onClick={() => void engineAction('warm')}>{selectedVoice ? t('Preparar ' + selectedVoice.name, 'Prepare ' + selectedVoice.name) : t('Cargar modelo', 'Load model')}</button>}
+        </>}
+        {(engineError || status?.deviceError || status?.error || cudaPackage?.error) && <p className="form-error" role="alert">
+          {errorText(engineError || status?.deviceError || status?.error || cudaPackage?.error || '', t)}</p>}
       </aside>
     </div>
   </>;

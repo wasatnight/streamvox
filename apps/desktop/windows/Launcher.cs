@@ -16,8 +16,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("StreamVox by VoxTexto")]
 [assembly: AssemblyProduct("StreamVox by VoxTexto")]
 [assembly: AssemblyCompany("VoxTexto")]
-[assembly: AssemblyVersion("0.2.0.3")]
-[assembly: AssemblyInformationalVersion("0.2.0-beta.3")]
+[assembly: AssemblyVersion("0.2.0.5")]
+[assembly: AssemblyInformationalVersion("0.2.0-beta.5")]
 
 internal sealed class Studio : Form
 {
@@ -37,6 +37,7 @@ internal sealed class Studio : Form
     private ProcessJob job;
     private Process service;
     private WebView2 browser;
+    private bool microphoneApproved;
 
     [STAThread]
     private static void Main()
@@ -173,8 +174,13 @@ internal sealed class Studio : Form
             browser.CoreWebView2.Settings.AreHostObjectsAllowed = false;
             browser.CoreWebView2.Settings.IsWebMessageEnabled = false;
             browser.CoreWebView2.NavigationStarting += delegate(object sender, CoreWebView2NavigationStartingEventArgs args) {
-                args.Cancel = !args.Uri.StartsWith(Address + "/app/", StringComparison.Ordinal);
+                Uri target;
+                args.Cancel = !TryLocalUri(args.Uri, out target) || !target.AbsolutePath.StartsWith("/app/", StringComparison.Ordinal);
             };
+            browser.CoreWebView2.PermissionRequested += OnPermissionRequested;
+            // Replace any microphone decision stored by older desktop builds with session consent.
+            await browser.CoreWebView2.Profile.SetPermissionStateAsync(
+                CoreWebView2PermissionKind.Microphone, Address, CoreWebView2PermissionState.Default);
             browser.CoreWebView2.NewWindowRequested += delegate(object sender, CoreWebView2NewWindowRequestedEventArgs args) {
                 args.Handled = true;
                 Uri link;
@@ -196,6 +202,58 @@ internal sealed class Studio : Form
                 : error.Message;
             retry.Visible = logs.Visible = true;
         }
+    }
+
+    private static bool TryLocalUri(string value, out Uri uri)
+    {
+        return Uri.TryCreate(value, UriKind.Absolute, out uri) &&
+            uri.Scheme == Uri.UriSchemeHttp && uri.Host == "127.0.0.1" && uri.Port == 4783 &&
+            uri.UserInfo.Length == 0;
+    }
+
+    internal static bool CanRequestMicrophone(string origin, string page, bool userInitiated)
+    {
+        Uri requester, studio;
+        return userInitiated && TryLocalUri(origin, out requester) && TryLocalUri(page, out studio) &&
+            studio.AbsolutePath == "/app/" && studio.Fragment == "#studio/voice-lab";
+    }
+
+    private void OnPermissionRequested(object sender, CoreWebView2PermissionRequestedEventArgs args)
+    {
+        var view = (CoreWebView2)sender;
+        args.Handled = true;
+        args.SavesInProfile = false;
+        args.State = CoreWebView2PermissionState.Deny;
+        if (args.PermissionKind != CoreWebView2PermissionKind.Microphone ||
+            !CanRequestMicrophone(args.Uri, view.Source, args.IsUserInitiated) ||
+            service == null || service.HasExited || closing.IsCancellationRequested) return;
+
+        if (microphoneApproved)
+        {
+            args.State = CoreWebView2PermissionState.Allow;
+            return;
+        }
+
+        // Show modal UI after WebView2 returns from the event callback.
+        var deferral = args.GetDeferral();
+        try
+        {
+            BeginInvoke((Action)delegate {
+                using (deferral)
+                {
+                    if (closing.IsCancellationRequested || service == null || service.HasExited ||
+                        !CanRequestMicrophone(args.Uri, view.Source, args.IsUserInitiated)) return;
+                    microphoneApproved = MessageBox.Show(this,
+                        "¿Permites que Voice Lab use el micrófono durante esta sesión de StreamVox?",
+                        "Micrófono de StreamVox", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                        MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+                    if (microphoneApproved && !closing.IsCancellationRequested && service != null &&
+                        !service.HasExited && CanRequestMicrophone(args.Uri, view.Source, args.IsUserInitiated))
+                        args.State = CoreWebView2PermissionState.Allow;
+                }
+            });
+        }
+        catch (InvalidOperationException) { deferral.Dispose(); }
     }
 
     private async Task<bool> Reached(HttpClient http, string path, string token)
@@ -230,8 +288,10 @@ internal sealed class Studio : Form
             WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardOutput = true, RedirectStandardError = true
         };
-        info.EnvironmentVariables["UV_CACHE_DIR"] = Path.Combine(data, "uv-cache");
-        info.EnvironmentVariables["UV_PYTHON_INSTALL_DIR"] = Path.Combine(data, "python");
+        if (String.IsNullOrWhiteSpace(info.EnvironmentVariables["UV_CACHE_DIR"]))
+            info.EnvironmentVariables["UV_CACHE_DIR"] = Path.Combine(data, "uv-cache");
+        if (String.IsNullOrWhiteSpace(info.EnvironmentVariables["UV_PYTHON_INSTALL_DIR"]))
+            info.EnvironmentVariables["UV_PYTHON_INSTALL_DIR"] = Path.Combine(data, "python");
         info.EnvironmentVariables["UV_NO_MODIFY_PATH"] = "1";
         info.EnvironmentVariables["UV_NO_PROGRESS"] = "1";
         info.EnvironmentVariables["PYTHONUTF8"] = "1";

@@ -7,6 +7,10 @@ const caption = document.querySelector('#caption');
 const platform = document.querySelector('#platform');
 const platformMark = document.querySelector('#platform-mark');
 const canvas = document.querySelector('#wave');
+const alertCard = document.querySelector('#live-alert');
+const alertText = document.querySelector('#alert-text');
+const alertVideo = document.querySelector('#alert-video');
+const alertAudio = document.querySelector('#alert-audio');
 const drawing = canvas.getContext('2d');
 const samples = new Float32Array(256);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -14,6 +18,56 @@ const visible = new URLSearchParams(location.search).get('mode') !== 'audio';
 let current, feedback = 'idle', audio, audioURL, context, gain, analyser;
 let failures = 0;
 let requiresActivation = false;
+let liveAlert, acknowledgedAlert, alertTimer;
+
+function finishAlert(acknowledge = false) {
+  if (!liveAlert) return;
+  clearTimeout(alertTimer);
+  if (acknowledge) acknowledgedAlert = liveAlert;
+  liveAlert = undefined;
+  alertCard.hidden = true;
+  alertVideo.hidden = true;
+  for (const media of [alertVideo, alertAudio]) {
+    media.pause();
+    if (media.src.startsWith('blob:')) URL.revokeObjectURL(media.src);
+    media.removeAttribute('src');
+    media.load();
+  }
+}
+
+async function showAlert(item) {
+  if (!item || item.id === liveAlert || item.id === acknowledgedAlert) return;
+  finishAlert();
+  liveAlert = item.id;
+  alertText.textContent = item.text;
+  alertVideo.muted = item.audio;
+  const media = await Promise.allSettled([['video', alertVideo], ['audio', alertAudio]].map(async ([slot, player]) => {
+    if (!item[slot]) return;
+    const response = await fetch('/obs/alert-media/' + item.kind + '/' + slot + '?consumer=' + consumer, {
+      credentials: 'omit', headers: { Authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(8000),
+    });
+    if (response.ok) return [player, await response.blob()];
+  }));
+  if (liveAlert !== item.id) return;
+  alertCard.hidden = !visible;
+  alertTimer = setTimeout(() => finishAlert(true), item.seconds * 1000);
+  for (const result of media) {
+    if (result.status !== 'fulfilled' || !result.value) continue;
+    const [player, blob] = result.value;
+    if (player === alertVideo) {
+      player.hidden = !visible;
+      player.muted = Boolean(media[1].status === 'fulfilled' && media[1].value);
+    }
+    player.volume = item.volume / 100;
+    player.src = URL.createObjectURL(blob);
+    void player.play().catch(error => {
+      if (error.name === 'NotAllowedError') {
+        requiresActivation = true;
+        unlock.hidden = false;
+      } else if (player === alertVideo) player.hidden = true;
+    });
+  }
+}
 
 function draw(values) {
   drawing.clearRect(0, 0, canvas.width, canvas.height);
@@ -104,6 +158,9 @@ async function play() {
 
 unlock.addEventListener('click', async () => {
   // Prime CEF first. If the earlier clip was rejected, play it again from the studio.
+  for (const player of [alertVideo, alertAudio]) {
+    if (liveAlert && player.hasAttribute('src') && player.paused && !player.ended) void player.play().catch(() => {});
+  }
   graph();
   await context.resume();
   requiresActivation = false;
@@ -161,17 +218,22 @@ async function poll() {
   try {
     const response = await local('/obs/receiver', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: consumer, clip: current, state: feedback, peak, wave }),
+      body: JSON.stringify({ id: consumer, clip: current, state: feedback, peak, wave, alert: acknowledgedAlert }),
     });
-    if (response.status === 403) { reset(); return; }
+    if (response.status === 403) { reset(); finishAlert(); return; }
     if (!response.ok) throw Error();
     const result = await response.json();
     failures = 0;
+    if (result.active && result.alert) void showAlert(result.alert);
+    else finishAlert();
     if (!result.active || !result.playback) {
       if (current) reset();
     } else await process(result.playback);
   } catch {
-    if (++failures >= 3 && current) reset();
+    if (++failures >= 3) {
+      if (current) reset();
+      finishAlert();
+    }
   }
   setTimeout(poll, 160);
 }

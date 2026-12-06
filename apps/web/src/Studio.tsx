@@ -187,7 +187,19 @@ function Queue() {
 
 function Integrations() {
   const t = useCopy();
-  const { modelStatus, browser, latency } = useStudio();
+  const { modelStatus, browser, latency, latencyDetail } = useStudio();
+  const timings: [string, number | undefined][] = latencyDetail ? [
+    [t('Moderación', 'Moderation'), latencyDetail.moderation],
+    [t('Espera en cola', 'Queue wait'), latencyDetail.queue],
+    [t('Respuesta del servicio', 'Service response'), latencyDetail.request],
+    [t('Síntesis en el servicio', 'Service synthesis'), latencyDetail.engine],
+    [t('Inicio del motor', 'Engine startup'), latencyDetail.startup],
+    [t('Carga del modelo', 'Model load'), latencyDetail.load],
+    [t('Preparación de la voz', 'Voice preparation'), latencyDetail.prompt],
+    [t('Generación de audio', 'Audio generation'), latencyDetail.generate],
+    [t('Decodificación', 'Decoding'), latencyDetail.decode],
+    [t('Inicio confirmado en OBS', 'Start confirmed by OBS'), latencyDetail.obsStart],
+  ] : [];
   return <>
     <PageTitle title={t('Integraciones y diagnóstico', 'Integrations and diagnostics')} description={t('Conecta tu chat y configura la salida de voz para el directo.', 'Connect your chat and set up the voice output for your stream.')} />
     <TwitchPanel />
@@ -199,7 +211,11 @@ function Integrations() {
         <div><dt>Kokoro</dt><dd>{modelStatus?.installed ? (modelStatus.fast?.installed ? 'FP32' : 'INT8') : modelStatus ? t('Servicio activo · modelo pendiente', 'Service online · model pending') : t('Servicio sin iniciar', 'Service offline')}</dd></div>
         <div><dt>Piper</dt><dd>{modelStatus?.piperAvailable ? t('Motor disponible', 'Engine available') : t('Motor sin instalar', 'Engine unavailable')}</dd></div>
         <div><dt>Web Speech</dt><dd>{browser.length} {t('voces locales', 'local voices')}</dd></div>
-        <div><dt>{t('Preparación hasta reproducción', 'Preparation to playback')}</dt><dd>{latency === null ? t('Sin medición', 'No measurement') : latency + ' ms'}</dd></div>
+        <div><dt>{t('Preparación hasta enviar a la salida', 'Preparation to output handoff')}</dt>
+          <dd>{latency === null ? t('Sin medición', 'No measurement') : latency + ' ms'}
+            {latencyDetail?.cached && ' · ' + t('audio reutilizado', 'cached audio')}</dd></div>
+        {timings.map(([label, duration]) => duration !== undefined &&
+          <div key={label}><dt>{label}</dt><dd>{Math.round(duration)} ms</dd></div>)}
       </dl>
     </section>
   </>;

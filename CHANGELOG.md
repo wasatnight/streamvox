@@ -1,5 +1,17 @@
 # Cambios
 
+## 0.2.0 beta 5 · Compilación local de Windows
+
+- Voice Lab ofrece una descarga opcional de aceleración NVIDIA en equipos compatibles y permite preparar la voz seleccionada antes del directo.
+- TikTok LIVE permite configurar alertas de seguidores y regalos con texto, sonido, video, duración y volumen. Incluye vista previa y envío de una alerta de prueba a la fuente de navegador de OBS.
+
+## 0.2.0 beta 4 · Compilación local de Windows
+
+- Permiso de micrófono para el origen local y la sesión de Voice Lab, con selector de dispositivo.
+- Precarga y caché de voces propias, cancelación de generación y métricas por etapa, incluida la confirmación de inicio en OBS.
+- CPU FP32 como modo inicial. CUDA FP32 opcional con comprobación de VRAM y retorno a CPU si falla.
+- Voice Lab acelera la decodificación de mensajes cortos conservando la referencia completa. El modo rápido opcional usa CUDA Graphs en FP32 para generar el audio.
+
 ## 0.2.0 beta 2 · Windows
 
 - Chat translúcido con un color estable por espectador e iconos de Twitch, Kick y TikTok LIVE en el chat, la cola y la fuente de OBS.
