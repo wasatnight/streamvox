@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, FormEvent } from 'react';
 import {
   Activity, ArrowDownLeft, ArrowLeft, AudioLines, ChevronRight, Headphones, LayoutDashboard, ListMusic, Maximize2,
-  MessageSquare, Minimize2, Radio, Send, Settings2, ShieldCheck, Square, Trash2, X,
+  MessageSquare, Mic, Minimize2, Radio, Send, Settings2, ShieldCheck, Square, Trash2, X,
 } from 'lucide-react';
 import { Brand, LiquidArt } from '../../../packages/ui/Brand';
 import { platforms, roles } from '../../../packages/core/moderation';
@@ -15,10 +15,11 @@ import { chatLanguages, currentVoices, useStudio } from './store';
 import { Locale, PageTitle, Player } from './Shared';
 import { PlatformMark } from './PlatformMark';
 import { Library, VoiceStudio } from './Voices';
+import { VoiceLab } from './VoiceLab';
 import { Moderation, Settings } from './Preferences';
 import { KickPanel, ObsPanel, TikTokPanel, TwitchPanel } from './LiveIntegrations';
 
-export const sections = ['dashboard', 'voices', 'voice-studio', 'moderation', 'settings', 'integrations'] as const;
+export const sections = ['dashboard', 'voices', 'voice-studio', 'voice-lab', 'moderation', 'settings', 'integrations'] as const;
 export type Section = typeof sections[number];
 const route = (section: Section) => section === 'dashboard' ? '#studio' : '#studio/' + section;
 
@@ -41,12 +42,13 @@ export function Studio({ section }: { section: Section }) {
     { id: 'dashboard', name: t('Panel de control', 'Dashboard'), icon: LayoutDashboard },
     { id: 'voices', name: t('Biblioteca de voces', 'Voice library'), icon: Headphones },
     { id: 'voice-studio', name: 'Voice Studio', icon: AudioLines },
+    { id: 'voice-lab', name: 'Voice Lab', icon: Mic },
     { id: 'moderation', name: t('Moderación', 'Moderation'), icon: ShieldCheck },
     { id: 'settings', name: t('Ajustes y perfiles', 'Settings & profiles'), icon: Settings2 },
     { id: 'integrations', name: t('Integraciones', 'Integrations'), icon: Radio },
   ] as const;
   const pane = {
-    dashboard: <Dashboard />, voices: <Library />, 'voice-studio': <VoiceStudio />,
+    dashboard: <Dashboard />, voices: <Library />, 'voice-studio': <VoiceStudio />, 'voice-lab': <VoiceLab />,
     moderation: <Moderation />, settings: <Settings />, integrations: <Integrations />,
   }[section];
 
@@ -199,10 +201,6 @@ function Integrations() {
         <div><dt>Web Speech</dt><dd>{browser.length} {t('voces locales', 'local voices')}</dd></div>
         <div><dt>{t('Preparación hasta reproducción', 'Preparation to playback')}</dt><dd>{latency === null ? t('Sin medición', 'No measurement') : latency + ' ms'}</dd></div>
       </dl>
-    </section>
-    <section className="panel rows-panel"><h2>{t('Hoja de ruta', 'Roadmap')}</h2>
-      <dl className="data-list">{[['Voice Lab', 5]].map(([name, phase]) =>
-        <div key={name}><dt>{name}</dt><dd>{t('Previsto · Fase ', 'Planned · Phase ')}{phase}</dd></div>)}</dl>
     </section>
   </>;
 }

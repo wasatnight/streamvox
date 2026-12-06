@@ -30,8 +30,9 @@
 
 ## Fase 5 · Voice Lab
 
-- [ ] Evaluar Piper, Chatterbox y Qwen3-TTS por licencia, hardware y calidad.
-- [ ] Documentar consentimiento y validar el flujo para voces propias u originales.
+- [x] Incorporar Qwen3‑TTS 0.6B Base como motor local opcional para español e inglés.
+- [x] Incorporar grabación guiada con consentimiento, control de nivel y selección de voz desde la biblioteca.
+- [ ] Medir la latencia de las voces personales con OBS y un juego en ejecución.
 
 ## Fase 6 · Distribución
 

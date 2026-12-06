@@ -25,6 +25,7 @@ import twitch
 from piper_models import PiperModels, available as piper_available
 from voice_apis import LocalVoice, VoiceApis
 from voice_catalog import SAMPLE_TEXTS, VOICES, kokoro_voices
+from voice_lab import MAX_BODY as VOICE_LAB_BODY, Recording, VoiceLab
 
 DATA = Path(os.getenv("STREAMVOX_DATA", Path(__file__).resolve().parents[2] / ".runtime" / "data"))
 BASE = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/"
@@ -37,6 +38,7 @@ FAST_SIZE = 325505369
 FAST_DIGEST = "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a"
 piper = PiperModels(DATA / "piper")
 voice_apis = VoiceApis(DATA / "tts-apis.json")
+voice_lab = VoiceLab(DATA.parent / "voice-lab")
 TOTAL = sum(size for size, _ in FILES.values())
 ORIGINS = {"http://127.0.0.1:5173", "http://localhost:5173", "http://tauri.localhost", "https://tauri.localhost", "tauri://localhost"}
 DESKTOP_WEB = os.getenv("STREAMVOX_WEB_DIST")
@@ -81,7 +83,8 @@ async def local_boundary(request: Request, call_next):
             return JSONResponse({"detail": "client_required"}, 403)
     if request.method == "POST":
         length = request.headers.get("content-length", "0")
-        if request.headers.get("transfer-encoding") or not length.isdecimal() or int(length) > 8192:
+        limit = VOICE_LAB_BODY if request.url.path == "/v1/voice-lab/profiles" else 8192
+        if request.headers.get("transfer-encoding") or not length.isdecimal() or int(length) > limit:
             return JSONResponse({"detail": "body_too_large"}, 413)
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
@@ -202,7 +205,27 @@ def remove():
 
 @app.get("/v1/voice-catalog")
 def catalog():
-    return kokoro_voices(installed()) + piper.catalog() + voice_apis.catalog()
+    return kokoro_voices(installed()) + piper.catalog() + voice_apis.catalog() + voice_lab.catalog()
+
+
+@app.get("/v1/voice-lab/status")
+def voice_lab_status():
+    return voice_lab.status()
+
+
+@app.post("/v1/voice-lab/model", status_code=202)
+def voice_lab_setup():
+    return voice_lab.install()
+
+
+@app.post("/v1/voice-lab/profiles", status_code=201)
+def save_voice_profile(recording: Recording):
+    return voice_lab.save(recording)
+
+
+@app.delete("/v1/voice-lab/profiles/{voice}", status_code=204)
+def remove_voice_profile(voice: UUID):
+    voice_lab.remove(voice)
 
 
 @app.post("/v1/voice-models/piper/{voice}", status_code=202)
@@ -302,7 +325,7 @@ class Synthesis(BaseModel):
     text: str = Field(min_length=1, max_length=562)
     voice: str = Field(max_length=120)
     speed: float = Field(ge=0.5, le=2)
-    engine: Literal["kokoro", "piper", "api-local", "azure"] = "kokoro"
+    engine: Literal["kokoro", "piper", "api-local", "azure", "personal"] = "kokoro"
     sample: bool = False
     speaker: int = Field(default=0, ge=0, le=10000)
 
@@ -376,6 +399,8 @@ def synthesize(payload: Synthesis, clip: UUID | None = None):
                 wav_bytes = piper.synthesize(payload.voice, payload.text, payload.speed, payload.speaker)
             elif payload.engine == "api-local":
                 wav_bytes = voice_apis.synthesize_local(payload.voice, payload.text, payload.speed)
+            elif payload.engine == "personal":
+                wav_bytes = voice_lab.synthesize(payload.voice, payload.text, payload.speed)
             else:
                 wav_bytes = voice_apis.preview_azure(payload.voice, payload.text, payload.speed)
             if cacheable and len(wav_bytes) <= 1024 * 1024:

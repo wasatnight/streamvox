@@ -16,12 +16,15 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("StreamVox by VoxTexto")]
 [assembly: AssemblyProduct("StreamVox by VoxTexto")]
 [assembly: AssemblyCompany("VoxTexto")]
-[assembly: AssemblyVersion("0.2.0.2")]
-[assembly: AssemblyInformationalVersion("0.2.0-beta.2")]
+[assembly: AssemblyVersion("0.2.0.3")]
+[assembly: AssemblyInformationalVersion("0.2.0-beta.3")]
 
 internal sealed class Studio : Form
 {
     private const string Address = "http://127.0.0.1:4783";
+    private const int DwmCaptionColor = 35;
+    private const int DwmTextColor = 36;
+    private const int DwmDefaultColor = -1;
     private readonly string root = AppDomain.CurrentDomain.BaseDirectory;
     private readonly string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StreamVox");
     private readonly Label message = new Label { AutoSize = true, ForeColor = Color.White, MaximumSize = new Size(560, 0) };
@@ -68,6 +71,50 @@ internal sealed class Studio : Form
         logs.Click += delegate { if (Directory.Exists(data)) Process.Start("explorer.exe", Quote(data)); };
         FormClosing += delegate { closing.Cancel(); Stop(); };
     }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        ApplyCaptionColors(false);
+    }
+
+    protected override void OnActivated(EventArgs e)
+    {
+        base.OnActivated(e);
+        ApplyCaptionColors(true);
+    }
+
+    protected override void OnDeactivate(EventArgs e)
+    {
+        base.OnDeactivate(e);
+        ApplyCaptionColors(false);
+    }
+
+    protected override void OnSystemColorsChanged(EventArgs e)
+    {
+        base.OnSystemColorsChanged(e);
+        ApplyCaptionColors(ActiveForm == this);
+    }
+
+    private void ApplyCaptionColors(bool active)
+    {
+        if (!IsHandleCreated) return;
+
+        int background = DwmDefaultColor;
+        int foreground = DwmDefaultColor;
+        if (!SystemInformation.HighContrast)
+        {
+            background = ColorTranslator.ToWin32(active ? Color.FromArgb(52, 32, 67) : Color.FromArgb(32, 20, 44));
+            foreground = ColorTranslator.ToWin32(active ? Color.FromArgb(252, 242, 255) : Color.FromArgb(225, 204, 233));
+        }
+
+        // Windows versions without caption color support retain the system colors.
+        if (DwmSetWindowAttribute(Handle, DwmCaptionColor, ref background, sizeof(int)) >= 0)
+            DwmSetWindowAttribute(Handle, DwmTextColor, ref foreground, sizeof(int));
+    }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
 
     private async Task Start()
     {

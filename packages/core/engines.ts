@@ -104,7 +104,7 @@ const localSpeech: TTSEngine = {
     if (!clip) unlockAudio();
     const response = await request('/speech' + (clip ? '?clip=' + clip : ''), {
       method: 'POST', body: JSON.stringify({ text: synthesisText ?? text, voice: voice.id, speed, engine: voice.engine, sample: Boolean(sample), speaker: voice.speaker ?? 0 }),
-      headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
+      headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.any([signal, AbortSignal.timeout(voice.engine === 'personal' ? 125_000 : 60_000)]),
     });
     signal.throwIfAborted();
     if (clip) return overlayPlayback({ id: clip, route: 'obs', title, text, source, gain: volume, platform, authorColor }, signal);
@@ -178,4 +178,6 @@ const localSpeech: TTSEngine = {
     };
   },
 };
-export const engines: Record<EngineId, TTSEngine> = { browser, kokoro: localSpeech, piper: localSpeech, 'api-local': localSpeech, azure: localSpeech };
+export const engines: Record<EngineId, TTSEngine> = {
+  browser, kokoro: localSpeech, piper: localSpeech, 'api-local': localSpeech, azure: localSpeech, personal: localSpeech,
+};

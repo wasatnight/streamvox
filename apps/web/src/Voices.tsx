@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AudioLines, Download, ExternalLink, Headphones, Heart, Play, Search, Square, Trash2 } from 'lucide-react';
+import { AudioLines, Download, ExternalLink, Headphones, Heart, Mic, Play, Search, Shuffle, Square, Trash2 } from 'lucide-react';
 import { model } from '../../../packages/core/engines';
 import { canUseInChat, engineName, voiceCatalog } from '../../../packages/core/voice-catalog';
 import type { Voice } from '../../../packages/types';
@@ -33,6 +33,16 @@ export function Library() {
     .sort((a, b) => Number(b.language === s.language) - Number(a.language === s.language) || Number(b.installed) - Number(a.installed));
   return <>
     <PageTitle title={t('Biblioteca de voces', 'Voice library')} description={t('Escuchar reproduce una muestra. Usar voz cambia la voz del chat para el idioma indicado.', 'Listen plays a sample. Use voice changes the chat voice for the listed language.')} />
+    <div className="library-voice-actions">
+      <a className="button primary" href="#studio/voice-lab"><Mic size={18} />{t('Graba tu propia voz', 'Record your own voice')}</a>
+      <button type="button" className="button secondary" aria-pressed={s.voiceMode === 'shuffle'}
+        onClick={() => s.prefs({ voiceMode: s.voiceMode === 'shuffle' ? 'fixed' : 'shuffle' })}>
+        <Shuffle size={18} />{t('Voces aleatorias', 'Shuffle voices')}
+      </button>
+      <span className="hint" role="status">{s.voiceMode === 'shuffle'
+        ? t('El chat alterna las voces compatibles con el idioma y la salida.', 'Chat rotates voices compatible with its language and output.')
+        : t('El chat usa la voz seleccionada para cada idioma.', 'Chat uses the selected voice for each language.')}</span>
+    </div>
     <ModelPanel />
     <VoiceApisPanel showAzure={() => { setEngine('azure'); setLanguage(''); setFavorite(false); setTerm(''); setVisible(pageSize); }} />
     <div className="filters">
@@ -80,10 +90,12 @@ function VoiceRow({ voice }: { voice: Voice }) {
   const selected = s.voiceIds[voice.language] === id;
   const sampling = Boolean(s.track?.voice && s.track.sample && keyFor(s.track.voice) === id);
   const act = async (remove: boolean) => {
+    if (voice.engine === 'personal' && !window.confirm(t('¿Eliminar esta voz y sus grabaciones de esta PC?', 'Delete this voice and its recordings from this PC?'))) return;
     setError('');
     setPending(true);
     try {
-      if (voice.engine === 'api-local') await voiceCatalog.removeLocal(voice.id);
+      if (voice.engine === 'personal') await voiceCatalog.removePersonal(voice.id);
+      else if (voice.engine === 'api-local') await voiceCatalog.removeLocal(voice.id);
       else if (remove) await voiceCatalog.removePiper(voice.id);
       else await voiceCatalog.installPiper(voice.id);
       s.setModel(await model.status());
@@ -104,7 +116,7 @@ function VoiceRow({ voice }: { voice: Voice }) {
           <select value={selectedVoice.speaker} disabled={sampling} onChange={event => setSpeaker(Number(event.target.value))}>
             {Array.from({ length: voice.speakerCount ?? 0 }, (_, index) => <option key={index} value={index}>{voice.speakers?.[index] ?? (index + 1)}</option>)}
           </select></label>}
-        {voice.installed && (isPiper || voice.engine === 'api-local') && <button className="button secondary small-button" type="button"
+      {((voice.installed && (isPiper || voice.engine === 'api-local')) || voice.engine === 'personal') && <button className="button secondary small-button" type="button"
           disabled={pending || s.state !== 'idle'} onClick={() => void act(true)}><Trash2 size={15} />{t('Quitar voz', 'Remove voice')}</button>}
       </details>
       {(error || (job?.id === voice.id && job.error)) && <p role="status">{errorText(error || job?.error || '', t)}</p>}
@@ -122,7 +134,9 @@ function VoiceRow({ voice }: { voice: Voice }) {
           {sampling ? <Square size={15} /> : <Play size={15} />}{action}
         </button>}
       {canUseInChat(voice) && (!isPiper || voice.installed) && <button className="button secondary small-button" disabled={!voice.installed} aria-pressed={selected}
-        onClick={() => s.prefs({ voiceIds: { ...s.voiceIds, [voice.language]: selected ? '' : id } })}>
+        onClick={() => s.prefs({ voiceMode: 'fixed', voiceIds: {
+          ...s.voiceIds, [voice.language]: selected && s.voiceMode === 'fixed' ? '' : id,
+        } })}>
         {selected ? t('Predeterminada', 'Default') + ' · ' + voice.language.toUpperCase() : t('Usar voz', 'Use voice')}
       </button>}
       {sampling && <small className="voice-sample-status" role="status">{s.state === 'loading' ? t('Preparando muestra…', 'Preparing sample…') :

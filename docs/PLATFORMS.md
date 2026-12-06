@@ -21,9 +21,17 @@ Las reglas de moderación y asignaciones de voz por plataforma se ajustan en el 
 
 El nombre, el avatar y el fondo de los mensajes conservan el color asignado a cada cuenta durante la sesión. El botón **Chat concurrido** simula a 64 espectadores, incluidos usuarios que vuelven a escribir. Los iconos junto al nombre indican si el mensaje llegó de Twitch, Kick o TikTok LIVE. TikTok LIVE se identifica con una nota musical. OBS muestra el color del autor y el icono cuando se lee el mensaje.
 
-En **Panel de control → Cola de voz → Voz del chat**, elige **Una voz configurada** o **Todas en orden aleatorio**. El modo aleatorio recorre las voces instaladas del idioma del mensaje que puedan sonar por la salida seleccionada. Las asignaciones de **Voice Studio** tienen prioridad. El modo se guarda en las preferencias y al crear un perfil.
+Activa **Voces aleatorias** arriba en **Biblioteca de voces**. También puedes cambiar el modo en **Panel de control → Cola de voz → Voz del chat**. El modo aleatorio recorre las voces instaladas del idioma del mensaje que puedan sonar por la salida seleccionada. Las asignaciones de **Voice Studio** tienen prioridad. Seleccionar **Usar voz** en la biblioteca vuelve al modo de voz fija. El modo se guarda en las preferencias y al crear un perfil.
 
 En **Cola de voz**, activa **Leer nombre del usuario** para que la voz lo anuncie antes del mensaje. El ajuste se aplica al iniciar la siguiente lectura y se guarda en las preferencias y los perfiles. La fuente de OBS mantiene el nombre y el mensaje visibles por separado.
+
+## Crear una voz propia
+
+Abre **Biblioteca de voces → Graba tu propia voz**. Pulsa **Preparar motor** para instalar Qwen3‑TTS en un entorno aislado del servicio de voz. La primera preparación descarga el modelo y sus dependencias de CPU. Puedes grabar mientras se prepara.
+
+Elige español o inglés y selecciona el **Micrófono**. Si la lista solo muestra la opción predeterminada, pulsa **Mostrar micrófonos** y concede permiso. Lee las tres frases. Cada toma admite hasta nueve segundos. Si una toma queda muy baja o saturada, repítela. Ponle un nombre, confirma que es tu voz y selecciona **Guardar mi voz**. Puedes escuchar una muestra sintetizada o pulsar **Usar voz en el chat**. La voz queda disponible en la biblioteca y en **Voice Studio** para el idioma grabado.
+
+La síntesis y las grabaciones se quedan en la PC. Elimina una voz y su referencia desde **Biblioteca de voces → Detalles de la voz → Quitar voz**. La latencia depende de la CPU y de la longitud del mensaje. [Modelo Qwen3‑TTS 0.6B Base](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base).
 
 ## Reproducir o mostrar la voz en OBS
 

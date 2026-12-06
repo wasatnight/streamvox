@@ -299,6 +299,20 @@ legend { color: var(--muted); padding-inline: .3rem; }
 .mute { border-color: var(--target); }
 
 .page-title { display: flex; justify-content: space-between; gap: 1rem; align-items: end; margin: .4rem 0 1.5rem; }
+.library-voice-actions, .lab-actions, .lab-steps { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; }
+.library-voice-actions { margin-bottom: 1rem; }
+.library-voice-actions .hint { flex: 1 1 14rem; }
+.voice-lab-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(14rem, 1fr); gap: 1rem; align-items: start; }
+.lab-recorder, .lab-engine { display: grid; gap: .95rem; padding: clamp(1rem, 3vw, 1.35rem); }
+.lab-recorder > label:not(.checkbox), .lab-inputs label { display: grid; gap: .35rem; min-width: 0; }
+.lab-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; align-items: start; }
+.lab-microphone { display: grid; gap: .45rem; min-width: 0; }
+.lab-microphone > button { justify-self: start; }
+.lab-engine > button, .lab-new { justify-self: start; }
+.lab-phrase { display: grid; gap: .8rem; border-block: 1px solid var(--line); padding-block: 1rem; }
+.lab-prompt { color: var(--ink); font-size: clamp(1.2rem, 2.9vw, 1.6rem); line-height: 1.35; max-width: 44ch; }
+@media (max-width: 760px) { .voice-lab-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 540px) { .lab-inputs { grid-template-columns: minmax(0, 1fr); } }
 .model-panel { display: flex; flex-wrap: wrap; gap: .85rem 1.2rem; align-items: center; justify-content: space-between; padding: 1rem 1.15rem; }
 .model-info { display: flex; align-items: center; gap: .75rem; }
 .model-info small { color: var(--lavender); }

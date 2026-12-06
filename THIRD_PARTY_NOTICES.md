@@ -9,3 +9,4 @@
 - La beta descarga Python y las dependencias desde sus distribuidores al iniciar. [Piper](https://github.com/OHF-Voice/piper1-gpl) y [eSpeak NG](https://github.com/espeak-ng/espeak-ng) se distribuyen bajo GPL. Las voces se descargan desde sus catálogos al solicitarlas, con licencias propias por modelo.
 - Violeta Líquida y su ilustración vectorial de fondo se adaptan desde el proyecto VoxTexto a petición de su propietario. Las marcas StreamVox y VoxTexto identifican el ecosistema.
 - Consulta el [registro de modelos](docs/MODELS.md) para pesos y licencias de voces.
+- Voice Lab instala [Qwen3‑TTS](https://github.com/QwenLM/Qwen3-TTS) y el modelo [0.6B Base](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base) por separado. El código y los pesos de Qwen se publican bajo Apache-2.0.

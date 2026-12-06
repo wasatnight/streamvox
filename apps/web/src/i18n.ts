@@ -31,6 +31,17 @@ const reasons: Record<string, [string, string]> = {
   queueFull: ['Cola llena', 'Queue full'],
 };
 const issues: Record<string, [string, string]> = {
+  voice_lab_setup: ['El motor local no se pudo preparar. Comprueba tu conexión y vuelve a intentarlo.', 'The local engine could not be prepared. Check your connection and try again.'],
+  voice_lab_model: ['Prepara primero el motor de Voice Lab.', 'Prepare the Voice Lab engine first.'],
+  voice_lab_name: ['Escribe un nombre para tu voz.', 'Enter a name for your voice.'],
+  voice_lab_limit: ['Quita una voz personal de la biblioteca para guardar otra.', 'Remove a personal voice from the library before saving another.'],
+  voice_lab_synthesis: ['No se pudo generar audio con esta voz. Vuelve a probar desde Voice Lab.', 'This voice could not generate audio. Try again from Voice Lab.'],
+  voice_lab_mic: ['Comprueba que el micrófono esté disponible y vuelve a grabar.', 'Check that your microphone is available and record again.'],
+  voice_lab_mic_missing: ['El micrófono seleccionado no está disponible. Elige otro o vuelve a conectarlo.', 'The selected microphone is unavailable. Choose another one or reconnect it.'],
+  voice_lab_permission: ['Permite el acceso al micrófono en Windows o en el navegador y vuelve a grabar.', 'Allow access to the microphone in Windows or in your browser and record again.'],
+  recording_length: ['Graba la frase completa antes de detener la grabación.', 'Record the complete phrase before stopping.'],
+  recording_quiet: ['La toma tiene poco audio. Acércate al micrófono y repítela.', 'The recording is too quiet. Move closer to the microphone and try again.'],
+  recording_clipped: ['El audio se satura. Baja el nivel del micrófono y repite la toma.', 'The audio is clipping. Lower your microphone level and try again.'],
   piper_runtime: ['Instala el motor Piper desde la guía local.', 'Install the Piper engine using the local guide.'],
   voice_api_endpoint: ['Usa una dirección HTTP local con puerto y ruta /v1.', 'Use a local HTTP address with a port and /v1 path.'],
   voice_api_offline: ['La API de voz no respondió. Comprueba su servidor.', 'The voice API did not respond. Check its server.'],
