@@ -1,53 +1,100 @@
-# StreamVox by VoxTexto
+<div align="center">
 
-**StreamVox 0.2.0-beta.6 · Windows 10/11 x64** · [Descargar instalador (.exe)](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.6/StreamVox-0.2.0-beta.6-Windows-x64-Setup.exe) · [Descargar en ZIP](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.6/StreamVox-0.2.0-beta.6-Windows-x64-Setup.zip) · [Ver la publicación y su SHA-256](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.6)
+# 🎙️ StreamVox
+
+**by VoxTexto**
 
 **DEL CHAT A LA VOZ.** Tu comunidad nunca había sonado así.
 
-Estudio local de voz para streamers. Lee el chat de Twitch, Kick, TikTok LIVE y el simulador, aplica las reglas de moderación y reproduce la voz con Kokoro, Piper, Web Speech o una API de voz local compatible. Usa el escritorio o la fuente de navegador de OBS como salida. Azure Speech está disponible para muestras manuales. La interfaz Violeta Líquida está disponible en español e inglés.
+Estudio local de voz para streamers de **Twitch, Kick y TikTok LIVE**.<br />
+Lee el chat en directo o desde el simulador, aplica reglas de moderación y reproduce los mensajes con **Kokoro**, **Piper**, **Web Speech** o una **API de voz local compatible**. Elige entre el audio de escritorio y la fuente de navegador de **OBS**.
 
-[Read the English README](README.en.md) · [Arquitectura](ARCHITECTURE.md) · [Hoja de ruta](ROADMAP.md) · [Instalación](docs/INSTALL.md)
+[![Versión v0.2.0-beta.6](https://img.shields.io/badge/release-v0.2.0--beta.6-8A2BE2?style=for-the-badge)](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.6)
+[![Windows 10 y 11 de 64 bits](https://img.shields.io/badge/Windows-10%2F11%20x64-0078D6?style=for-the-badge&logo=windows)](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.6/StreamVox-0.2.0-beta.6-Windows-x64-Setup.exe)
+[![Licencia Apache 2.0](https://img.shields.io/badge/Licencia-Apache--2.0-green?style=for-the-badge)](LICENSE)
 
-## StreamVox en acción
+[📥 Descargar instalador (.exe)](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.6/StreamVox-0.2.0-beta.6-Windows-x64-Setup.exe) · [📦 Descargar en ZIP](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.6/StreamVox-0.2.0-beta.6-Windows-x64-Setup.zip) · [🔐 Publicación y SHA-256](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.6)
 
-Vista previa del rediseño en `main`. El GIF muestra 13 segundos de chat simulado de Twitch, Kick y TikTok LIVE en una pantalla vertical. Kokoro lee la cola y el medidor muestra la señal.
+[🇺🇸 Read the English README](README.en.md) · [🏗️ Arquitectura](ARCHITECTURE.md) · [🗺️ Hoja de ruta](ROADMAP.md) · [📖 Instalación](docs/INSTALL.md)
 
-![GIF del chat, la cola de voz y el medidor de audio en funcionamiento](docs/media/streamvox-demo-chat.gif)
+<br />
 
-### Panel de control
+<img src="docs/media/streamvox-demo-chat.gif" width="620" alt="StreamVox en acción con el chat, la cola de voz y el medidor en una pantalla vertical" />
 
-![Panel de control en una pantalla vertical con el chat, la cola y el reproductor visibles](docs/media/streamvox-panel-chat.png)
+*Vista previa del rediseño en `main`. El GIF muestra 13 segundos de chat simulado de Twitch, Kick y TikTok LIVE en pantalla vertical. Kokoro lee la cola y el medidor muestra la señal.*
 
-### Modo Directo
+</div>
 
-![Preparación de perfiles, conexiones y pruebas de voz y alertas en Modo Directo](docs/media/streamvox-modo-directo.png)
+---
 
-### Mezclador de audio
+## ✨ Características principales
 
-![Controles de volumen, silencio y medidores separados para el escritorio y OBS](docs/media/streamvox-mezclador.png)
+- 🗣️ **Motores de voz flexibles.** Usa Kokoro y Piper en tu PC, las voces locales de Web Speech o una API de voz local compatible. Azure Speech está disponible para muestras manuales.
+- 🌐 **Chat multiplataforma y simulador.** Reúne el chat de Twitch, Kick y TikTok LIVE en una misma cola. Prueba tus ajustes sin iniciar un directo con el simulador.
+- 🛡️ **Moderación en tiempo real.** Filtra comandos como `!discord` y aplica tus reglas antes de leer los mensajes. El chat muestra el motivo de cada bloqueo.
+- 🎚️ **Escritorio y OBS.** Elige la salida de voz y ajusta el volumen y el silencio de cada canal desde el mezclador. Incluye medidores de señal y un botón de silencio de emergencia.
+- 🎨 **Violeta Líquida y Modo Directo.** La interfaz está disponible en español e inglés y se adapta a pantallas horizontales y verticales. Guarda perfiles y prepara la voz, revisa las conexiones y prueba las alertas antes de transmitir.
 
-## Beta para Windows
+---
 
-Descarga el archivo **Setup.exe** de [StreamVox 0.2.0 beta 6](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.6) para Windows 10/11 de 64 bits. La primera apertura necesita Internet para preparar los motores. [Guía de Windows](docs/WINDOWS.md).
+## 📸 Capturas de pantalla
 
-## Prueba rápida
+| Panel de control | Modo Directo | Mezclador de audio |
+| :---: | :---: | :---: |
+| [![Panel de control en una pantalla vertical](docs/media/streamvox-panel-chat.png)](docs/media/streamvox-panel-chat.png) | [![Preparación de perfiles y conexiones en Modo Directo](docs/media/streamvox-modo-directo.png)](docs/media/streamvox-modo-directo.png) | [![Mezclador de audio con canales para escritorio y OBS](docs/media/streamvox-mezclador.png)](docs/media/streamvox-mezclador.png) |
+| *Chat, cola y reproductor visibles en pantalla vertical.* | *Perfiles, conexiones y pruebas de voz y alertas.* | *Volumen, silencio y medidores por salida.* |
 
-1. Abre [la portada local](http://127.0.0.1:5173/) o [el estudio](http://127.0.0.1:5173/#studio).
-2. En **Biblioteca de voces**, escucha a Dora para español y a Bella para inglés. Si el modelo no está instalado, inicia primero el servicio y pulsa **Instalar modelo**. Puedes elegir también las voces locales que ofrezca tu navegador.
-3. En **Panel de control**, escribe un mensaje o pulsa **Generar chat**. Envía `!discord` para ver el motivo de moderación.
-4. Pulsa **Reproducir cola**. Puedes pausar, saltar y activar el silencio de emergencia desde el reproductor.
-5. En **Moderación** y **Ajustes y perfiles**, cambia reglas y guarda un perfil. Tus preferencias sobreviven a recargas.
+---
 
-## Ejecutar localmente
+## 🪟 Beta para Windows (10/11 x64)
 
-Desde la carpeta de este repositorio, con Node.js 22.12 o posterior:
+1. Descarga el [instalador de StreamVox 0.2.0-beta.6](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.6). La publicación incluye el SHA-256 para verificar el archivo.
+2. Ejecuta el instalador y abre **StreamVox** desde Inicio.
+3. Mantén la conexión a Internet durante la primera apertura para preparar los motores. [Guía de Windows](docs/WINDOWS.md).
+
+### ⚡ Prueba rápida
+
+1. Abre el estudio. Si usas Vite, puedes entrar desde el [estudio local](http://127.0.0.1:5173/#studio).
+2. En **Biblioteca de voces**, escucha a **Dora** en español o a **Bella** en inglés. Si falta el modelo de Kokoro, comprueba que el servicio local está activo y pulsa **Instalar modelo**.
+3. En **Panel de control**, escribe un mensaje o pulsa **Generar chat**. Envía `!discord` para ver cómo se muestra un bloqueo.
+4. Pulsa **Reproducir cola**. Puedes pausar, saltar mensajes o activar el silencio de emergencia desde el reproductor.
+5. Personaliza los filtros en **Moderación** y guarda tu configuración en **Ajustes y perfiles**.
+
+---
+
+## 🔌 Integraciones
+
+Configura las conexiones desde **Integraciones** dentro de la aplicación.
+
+- **Twitch** recibe el chat mediante EventSub tras autorizar tu cuenta.
+- **Kick** requiere un gateway HTTPS.
+- **TikTok LIVE** usa TikFinity Desktop en modo experimental.
+- **OBS** recibe el audio en una fuente de navegador al seleccionarlo como salida.
+
+[Guía de plataformas y salidas](docs/PLATFORMS.md)
+
+---
+
+## 🛠️ Ejecutar localmente
+
+### Requisitos
+
+- **Node.js 22.12 o posterior** para la interfaz.
+- **Python 3.12** para el servicio de voz.
+- **Rust, MSVC y WebView2** si vas a ejecutar el cliente de desarrollo con Tauri en Windows.
+
+### 1. Iniciar la interfaz
+
+Desde la raíz del repositorio, ejecuta estos comandos en PowerShell.
 
 ```powershell
 npm ci
 npm run dev
 ```
 
-Para Kokoro, con Python 3.12, abre una segunda terminal en la misma carpeta:
+### 2. Iniciar el servicio de voz
+
+Abre una segunda terminal en la misma carpeta.
 
 ```powershell
 py -3.12 -m venv .venv
@@ -55,8 +102,10 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe services/tts/streamvox.py
 ```
 
-Si el entorno virtual ya existe, ejecuta solo la última línea. El servicio escucha en `127.0.0.1:4783`. Instala o elimina los pesos desde la biblioteca. Activa el audio con un clic inicial en los controles de la aplicación. Consulta cómo [instalar Piper y conectar las APIs de voz](docs/INSTALL.md).
+Si `.venv` ya tiene las dependencias instaladas, basta con ejecutar la última línea. El servicio escucha en `127.0.0.1:4783`. Mantén las dos terminales abiertas y activa el audio desde los controles del estudio. Puedes instalar o quitar modelos en **Biblioteca de voces**. [Instalación de Piper y APIs de voz](docs/INSTALL.md).
 
-[Configura Twitch, Kick, TikTok LIVE y OBS](docs/PLATFORMS.md) desde Integraciones. Kick requiere un gateway HTTPS y TikTok LIVE usa TikFinity Desktop en modo experimental. La ejecución de desarrollo con Tauri requiere Rust, MSVC y WebView2.
+---
 
-El código propio se ofrece bajo [Apache-2.0](LICENSE). Consulta [créditos y licencias](THIRD_PARTY_NOTICES.md) para componentes y modelos.
+## 📄 Licencia
+
+El código propio de StreamVox by VoxTexto se ofrece bajo [Apache-2.0](LICENSE). Los componentes y modelos de terceros tienen sus propias licencias. [Créditos y licencias](THIRD_PARTY_NOTICES.md).
