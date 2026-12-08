@@ -1,12 +1,30 @@
 # StreamVox by VoxTexto
 
-**Windows 10/11 x64** · [Descargar instalador (.exe)](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.6/StreamVox-0.2.0-beta.6-Windows-x64-Setup.exe) · [Descargar en ZIP](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.6/StreamVox-0.2.0-beta.6-Windows-x64-Setup.zip) · [Ver la beta y su SHA-256](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.6)
+**StreamVox 0.2.0-beta.6 · Windows 10/11 x64** · [Descargar instalador (.exe)](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.6/StreamVox-0.2.0-beta.6-Windows-x64-Setup.exe) · [Descargar en ZIP](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.6/StreamVox-0.2.0-beta.6-Windows-x64-Setup.zip) · [Ver la publicación y su SHA-256](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.6)
 
 **DEL CHAT A LA VOZ.** Tu comunidad nunca había sonado así.
 
 Estudio local de voz para streamers. Lee el chat de Twitch, Kick, TikTok LIVE y el simulador, aplica las reglas de moderación y reproduce la voz con Kokoro, Piper, Web Speech o una API de voz local compatible. Usa el escritorio o la fuente de navegador de OBS como salida. Azure Speech está disponible para muestras manuales. La interfaz Violeta Líquida está disponible en español e inglés.
 
 [Read the English README](README.en.md) · [Arquitectura](ARCHITECTURE.md) · [Hoja de ruta](ROADMAP.md) · [Instalación](docs/INSTALL.md)
+
+## StreamVox en acción
+
+Demostración de 13 segundos con chat simulado de Twitch, Kick y TikTok LIVE. La cola avanza mientras Kokoro genera la voz y el medidor muestra la señal.
+
+![GIF del chat, la cola de voz y el medidor de audio en funcionamiento](docs/media/streamvox-demo-chat.gif)
+
+### Panel de control
+
+![Chat del estudio con colores por espectador, iconos de plataforma y mensajes en cola](docs/media/streamvox-panel-chat.png)
+
+### Modo Directo
+
+![Preparación de perfiles, conexiones y pruebas de voz y alertas en Modo Directo](docs/media/streamvox-modo-directo.png)
+
+### Mezclador de audio
+
+![Controles de volumen, silencio y medidores separados para el escritorio y OBS](docs/media/streamvox-mezclador.png)
 
 ## Beta para Windows
 

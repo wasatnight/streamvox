@@ -1,12 +1,30 @@
 # StreamVox by VoxTexto
 
-**Windows 10/11 x64** · [Download installer (.exe)](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.6/StreamVox-0.2.0-beta.6-Windows-x64-Setup.exe) · [Download as ZIP](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.6/StreamVox-0.2.0-beta.6-Windows-x64-Setup.zip) · [Beta release and SHA-256](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.6)
+**Version 0.2.0-beta.6 for Windows 10/11 x64** · [Download installer (.exe)](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.6/StreamVox-0.2.0-beta.6-Windows-x64-Setup.exe) · [Download as ZIP](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.6/StreamVox-0.2.0-beta.6-Windows-x64-Setup.zip) · [Release and SHA-256](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.6)
 
 **FROM CHAT TO VOICE.** Your community has never sounded like this.
 
 A local voice studio for streamers. Get chat from Twitch, Kick, TikTok LIVE, or the labeled simulator, apply moderation, and read queued messages aloud with Kokoro, Piper, Web Speech, or a compatible local voice API. Route supported voices to the desktop or the OBS Browser Source. Azure Speech is available for manual previews. The Liquid Violet interface is available in Spanish and English.
 
 [Spanish README](README.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Installation](docs/INSTALL.md)
+
+## StreamVox in action
+
+A 13-second demo using simulated Twitch, Kick, and TikTok LIVE chat. The queue advances as Kokoro synthesizes speech, and the meter shows the audio signal.
+
+![GIF showing the chat, voice queue, and audio meter in action](docs/media/streamvox-demo-chat.gif)
+
+### Dashboard
+
+![Studio chat with viewer colors, platform icons, and queued messages](docs/media/streamvox-panel-chat.png)
+
+### Live mode
+
+![Profile setup, connections, voice checks, and alert tests in Live mode](docs/media/streamvox-modo-directo.png)
+
+### Audio mixer
+
+![Separate volume, mute controls, and meters for desktop audio and OBS](docs/media/streamvox-mezclador.png)
 
 Download the [Windows 10/11 x64 beta installer](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.6) from GitHub Releases. The first launch downloads the speech engine dependencies. See the [Windows test guide](docs/WINDOWS.md).
 
