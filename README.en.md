@@ -10,13 +10,13 @@ A local voice studio for streamers. Get chat from Twitch, Kick, TikTok LIVE, or 
 
 ## StreamVox in action
 
-A 13-second demo using simulated Twitch, Kick, and TikTok LIVE chat. The queue advances as Kokoro synthesizes speech, and the meter shows the audio signal.
+A preview of the redesign on `main`. The 13-second GIF shows simulated Twitch, Kick, and TikTok LIVE chat on a portrait display. Kokoro reads the queue aloud, and the meter shows the audio signal.
 
 ![GIF showing the chat, voice queue, and audio meter in action](docs/media/streamvox-demo-chat.gif)
 
 ### Dashboard
 
-![Studio chat with viewer colors, platform icons, and queued messages](docs/media/streamvox-panel-chat.png)
+![Dashboard on a portrait display with the chat, voice queue, and player in view](docs/media/streamvox-panel-chat.png)
 
 ### Live mode
 

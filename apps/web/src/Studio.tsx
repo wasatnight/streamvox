@@ -68,7 +68,7 @@ export function Studio({ section }: { section: Section }) {
       <header className="studio-top"><span><Radio size={16} />{t('Estudio local', 'Local studio')}<ChevronRight size={13} className="breadcrumb-detail" /><span className="breadcrumb-detail">{nav.find(item => item.id === section)?.name}</span></span>
         <div><button className="icon" aria-label={t('Modo compacto', 'Compact mode')} title={t('Modo compacto', 'Compact mode')} aria-pressed={compact} onClick={() => prefs({ compact: !compact })}>{compact ? <Maximize2 size={17} /> : <Minimize2 size={17} />}</button><Locale /></div>
       </header>
-      <main className="studio-main" id="studio-main">{pane}</main>
+      <main className={section === 'dashboard' ? 'studio-main dashboard-main' : 'studio-main'} id="studio-main">{pane}</main>
     </div>
     <Player />
   </div>;
@@ -179,7 +179,7 @@ function Queue() {
       {s.voiceMode === 'shuffle' && <p className="hint" id="queue-voice-hint">{t('Alterna las voces disponibles para el idioma y la salida. Las asignaciones tienen prioridad.',
         'Rotate through voices for the message language and output. Voice assignments take priority.')}</p>}
     </div>
-    {s.queue.length ? <ol className="queue-list">{s.queue.map(({ message, text, authorColor }) => <li key={message.id} style={{ '--chat-author': authorColor ?? chatAuthorColor(message) } as CSSProperties}>
+    {s.queue.length ? <ol className="queue-list" tabIndex={0} aria-labelledby="queue-title">{s.queue.map(({ message, text, authorColor }) => <li key={message.id} style={{ '--chat-author': authorColor ?? chatAuthorColor(message) } as CSSProperties}>
       <span><span className="chat-author"><PlatformMark platform={message.platform} describe /><strong>{message.user}</strong></span><small>{text}</small></span>
       <button className="icon small" aria-label={t('Quitar mensaje de ', 'Remove message by ') + message.user} onClick={() => s.remove(message.id)}><X size={17} /></button></li>)}</ol> :
       <div className="empty"><ListMusic size={28} /><strong>{t('La cola está vacía', 'Queue is empty')}</strong><p>{t('Los mensajes que pasen la moderación aparecerán aquí.', 'Messages that pass moderation will appear here.')}</p></div>}

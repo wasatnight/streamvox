@@ -1,6 +1,46 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
+test('tall windows show more chat and keep the sidebar wordmark in view', async ({ page }) => {
+  await page.setViewportSize({ width: 1074, height: 820 });
+  await page.goto('/#studio');
+  const message = page.getByRole('textbox', { name: 'Mensaje de chat' });
+  const send = page.getByRole('button', { name: 'Enviar mensaje' });
+  for (let index = 1; index <= 20; index++) {
+    await message.fill('Mensaje de prueba del monitor, número ' + index);
+    await send.click();
+  }
+  const feed = page.getByRole('log');
+  const visibleRows = () => feed.evaluate(element => {
+    const viewport = element.getBoundingClientRect();
+    return [...element.querySelectorAll('li')].filter(row => {
+      const bounds = row.getBoundingClientRect();
+      return bounds.top >= viewport.top && bounds.bottom <= viewport.bottom;
+    }).length;
+  });
+  await expect(feed.locator('li')).toHaveCount(20);
+  await feed.evaluate(element => { element.scrollTop = 0; });
+  const short = await visibleRows();
+  await page.setViewportSize({ width: 1074, height: 1265 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(visibleRows).toBeGreaterThanOrEqual(short + 3);
+  const composer = await message.boundingBox();
+  const player = await page.getByRole('region', { name: 'Reproductor' }).boundingBox();
+  expect(composer!.y + composer!.height).toBeLessThan(player!.y);
+  const markFits = await page.locator('.sidebar .wordmark').evaluate(mark => {
+    const sidebar = mark.closest('.sidebar')!.getBoundingClientRect();
+    return mark.getBoundingClientRect().right <= sidebar.right;
+  });
+  expect(markFits).toBe(true);
+  await feed.focus();
+  await feed.press('End');
+  await expect.poll(() => feed.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  const queue = page.getByRole('list', { name: 'Cola de voz' });
+  await queue.focus();
+  await queue.press('End');
+  await expect.poll(() => queue.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+});
+
 test('studio: manual chat, moderation, queue, language and persistence', async ({ page }) => {
   await page.goto('/');
   await page.locator('header').getByRole('link', { name: 'Abrir estudio' }).click();

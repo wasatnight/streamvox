@@ -10,13 +10,13 @@ Estudio local de voz para streamers. Lee el chat de Twitch, Kick, TikTok LIVE y 
 
 ## StreamVox en acción
 
-Demostración de 13 segundos con chat simulado de Twitch, Kick y TikTok LIVE. La cola avanza mientras Kokoro genera la voz y el medidor muestra la señal.
+Vista previa del rediseño en `main`. El GIF muestra 13 segundos de chat simulado de Twitch, Kick y TikTok LIVE en una pantalla vertical. Kokoro lee la cola y el medidor muestra la señal.
 
 ![GIF del chat, la cola de voz y el medidor de audio en funcionamiento](docs/media/streamvox-demo-chat.gif)
 
 ### Panel de control
 
-![Chat del estudio con colores por espectador, iconos de plataforma y mensajes en cola](docs/media/streamvox-panel-chat.png)
+![Panel de control en una pantalla vertical con el chat, la cola y el reproductor visibles](docs/media/streamvox-panel-chat.png)
 
 ### Modo Directo
 

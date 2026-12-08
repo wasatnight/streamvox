@@ -28,6 +28,7 @@ internal sealed class Studio : Form
     private const int DwmCaptionColor = 35;
     private const int DwmTextColor = 36;
     private const int DwmDefaultColor = -1;
+    private static readonly Color WindowBackground = Color.FromArgb(11, 10, 14);
     private readonly string root = AppDomain.CurrentDomain.BaseDirectory;
     private readonly string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StreamVox");
     private readonly Label message = new Label { AutoSize = true, ForeColor = Color.White, MaximumSize = new Size(560, 0) };
@@ -121,7 +122,7 @@ internal sealed class Studio : Form
         StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(1260, 820);
         MinimumSize = new Size(380, 580);
-        BackColor = Color.FromArgb(21, 14, 30);
+        BackColor = WindowBackground;
         heading.Font = new Font("Segoe UI", 22, FontStyle.Bold);
         message.Font = new Font("Segoe UI", 12);
         message.Margin = new Padding(3, 10, 3, 18);
@@ -150,16 +151,16 @@ internal sealed class Studio : Form
     {
         if (progress == null) return;
         bool highContrast = SystemInformation.HighContrast;
-        progress.BackColor = highContrast ? SystemColors.Window : Color.FromArgb(21, 14, 30);
+        progress.BackColor = highContrast ? SystemColors.Window : WindowBackground;
         heading.ForeColor = message.ForeColor = highContrast ? SystemColors.WindowText : Color.FromArgb(252, 242, 255);
         foreach (var button in new[] { recover, retry, logs })
         {
             bool primary = button != logs;
             button.FlatStyle = highContrast ? FlatStyle.Standard : FlatStyle.Flat;
             button.UseVisualStyleBackColor = highContrast;
-            button.BackColor = highContrast ? SystemColors.Control : primary ? Color.FromArgb(240, 155, 217) : Color.FromArgb(52, 32, 67);
+            button.BackColor = highContrast ? SystemColors.Control : primary ? Color.FromArgb(240, 155, 217) : Color.FromArgb(40, 35, 47);
             button.ForeColor = highContrast ? SystemColors.ControlText : primary ? Color.FromArgb(38, 15, 48) : Color.FromArgb(252, 242, 255);
-            button.FlatAppearance.BorderColor = Color.FromArgb(121, 87, 135);
+            button.FlatAppearance.BorderColor = Color.FromArgb(121, 103, 134);
             button.Padding = new Padding(12, 5, 12, 5);
             button.Margin = new Padding(3, 2, 3, 7);
             button.MinimumSize = new Size(135, 39);
@@ -199,8 +200,8 @@ internal sealed class Studio : Form
         int foreground = DwmDefaultColor;
         if (!SystemInformation.HighContrast)
         {
-            background = ColorTranslator.ToWin32(active ? Color.FromArgb(52, 32, 67) : Color.FromArgb(32, 20, 44));
-            foreground = ColorTranslator.ToWin32(active ? Color.FromArgb(252, 242, 255) : Color.FromArgb(225, 204, 233));
+            background = ColorTranslator.ToWin32(active ? Color.FromArgb(40, 35, 47) : WindowBackground);
+            foreground = ColorTranslator.ToWin32(active ? Color.FromArgb(252, 242, 255) : Color.FromArgb(224, 212, 232));
         }
 
         // Windows versions without caption color support retain the system colors.
