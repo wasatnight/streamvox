@@ -1,20 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { AudioLines, Check, Download, Mic, Square } from 'lucide-react';
-import { localRequest, postLocal } from '../../../packages/core/local-api';
+import { postLocal } from '../../../packages/core/local-api';
 import type { Language, Voice } from '../../../packages/types';
 import { displayLanguage, errorText, useCopy } from './i18n';
 import { PageTitle } from './Shared';
 import { currentVoices, keyFor, refreshVoiceCatalog, useStudio } from './store';
+import { useVoiceLabStatus } from './voice-lab-status';
+import type { LabStatus, VoiceDevice } from './voice-lab-status';
 
-type VoiceDevice = 'cpu' | 'cuda' | 'cuda-graphs';
-type LabStatus = {
-  installed: boolean; stage: 'idle' | 'dependencies' | 'model' | 'warming'; error: string | null;
-  phrases: Record<Language, string[]>; device: VoiceDevice; cudaRuntime: boolean; cudaGraphsRuntime?: boolean; warm: boolean;
-  gpu?: { name?: string; freeMiB?: number }; deviceError?: string;
-  cudaPackage?: { available: boolean; stage: 'idle' | 'downloading' | 'verifying'; error: string | null };
-  preparedVoices?: string[];
-};
 const rate = 24_000;
 const seconds = 9;
 
@@ -79,7 +73,7 @@ async function pcmClip(blob: Blob) {
 export function VoiceLab() {
   const t = useCopy();
   const s = useStudio();
-  const [status, setStatus] = useState<LabStatus | null>(null);
+  const [status, setStatus] = useVoiceLabStatus();
   const [language, setLanguage] = useState<Language>(s.language);
   const [microphone, setMicrophone] = useState('');
   const [inputs, setInputs] = useState<MediaDeviceInfo[] | null>(null);
@@ -121,24 +115,7 @@ export function VoiceLab() {
     };
   }, [refreshInputs]);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    let timer = 0;
-    const poll = async () => {
-      try {
-        const next: LabStatus = await (await localRequest('/voice-lab/status', {
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(2500)]),
-        })).json();
-        if (!controller.signal.aborted) setStatus(next);
-      } catch {
-        if (!controller.signal.aborted) setStatus(null);
-      } finally {
-        if (!controller.signal.aborted) timer = window.setTimeout(poll, 1800);
-      }
-    };
-    void poll();
-    return () => { controller.abort(); window.clearTimeout(timer); active.current?.abort(); };
-  }, []);
+  useEffect(() => () => active.current?.abort(), []);
 
   const phrases = status?.phrases[language] ?? [];
   const complete = clips.filter(Boolean).length;

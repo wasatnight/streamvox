@@ -1,6 +1,14 @@
 # Cambios
 
-## 0.2.0 beta 5 · Compilación local de Windows
+## 0.2.0 beta 6 · Windows
+
+- Modo Directo reúne perfiles, precarga de la voz, estado de Twitch, Kick, TikTok LIVE y OBS, y pruebas de voz y alertas. Los perfiles nuevos guardan el nivel y silencio de Escritorio y OBS.
+- Mezclador con ganancia y medidores dBFS independientes para Escritorio y OBS.
+- Preparación anticipada de un mensaje de la cola automática con Kokoro, Piper o Voice Lab. Diagnóstico del intervalo entre locuciones.
+- Voice Lab recuerda el procesador elegido y comprueba CUDA y VRAM antes de usar la GPU.
+- Una segunda apertura reutiliza la ventana de escritorio. El lanzador comprueba quién usa el puerto 4783 y ofrece recuperar un servicio de StreamVox verificado.
+
+## 0.2.0 beta 5 · Windows
 
 - Voice Lab ofrece una descarga opcional de aceleración NVIDIA en equipos compatibles y permite preparar la voz seleccionada antes del directo.
 - TikTok LIVE permite configurar alertas de seguidores y regalos con texto, sonido, video, duración y volumen. Incluye vista previa y envío de una alerta de prueba a la fuente de navegador de OBS.

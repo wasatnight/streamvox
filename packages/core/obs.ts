@@ -16,8 +16,9 @@ type Item = {
 let feedback: ObsStatus['feedback'] = null;
 export const remoteSignal = () => feedback;
 
-export function overlayPlayback(initial: Omit<Item, 'state' | 'wave'>, signal: AbortSignal, readWave?: () => number[]): Playback {
-  const item: Item = { ...initial, state: 'playing', wave: [] };
+export function overlayPlayback(initial: Omit<Item, 'state' | 'wave'>, signal: AbortSignal, readWave?: () => number[], muted = false): Playback {
+  let volume = initial.gain;
+  const item: Item = { ...initial, gain: muted ? 0 : volume, state: 'playing', wave: [] };
   let timer: ReturnType<typeof setTimeout>;
   let closed = false;
   let writing = false;
@@ -78,6 +79,7 @@ export function overlayPlayback(initial: Omit<Item, 'state' | 'wave'>, signal: A
     done, stop, startedAt,
     pause: () => { item.state = 'paused'; void tick(); },
     resume: () => { item.state = 'playing'; void tick(); },
-    setVolume: gain => { item.gain = gain; },
+    setVolume: gain => { volume = gain; item.gain = muted ? 0 : volume; },
+    setMuted: value => { muted = value; item.gain = muted ? 0 : volume; void tick(); },
   };
 }

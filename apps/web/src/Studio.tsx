@@ -18,8 +18,10 @@ import { Library, VoiceStudio } from './Voices';
 import { VoiceLab } from './VoiceLab';
 import { Moderation, Settings } from './Preferences';
 import { KickPanel, ObsPanel, TikTokPanel, TwitchPanel } from './LiveIntegrations';
+import { AudioMixer } from './OutputLevel';
+import { LiveReady } from './LiveReady';
 
-export const sections = ['dashboard', 'voices', 'voice-studio', 'voice-lab', 'moderation', 'settings', 'integrations'] as const;
+export const sections = ['dashboard', 'live', 'voices', 'voice-studio', 'voice-lab', 'moderation', 'settings', 'integrations'] as const;
 export type Section = typeof sections[number];
 const route = (section: Section) => section === 'dashboard' ? '#studio' : '#studio/' + section;
 
@@ -40,6 +42,7 @@ export function Studio({ section }: { section: Section }) {
   const hasVoice = currentVoices(s).some(voice => voice.installed && canUseInChat(voice));
   const nav = [
     { id: 'dashboard', name: t('Panel de control', 'Dashboard'), icon: LayoutDashboard },
+    { id: 'live', name: t('Modo Directo', 'Live mode'), icon: Radio },
     { id: 'voices', name: t('Biblioteca de voces', 'Voice library'), icon: Headphones },
     { id: 'voice-studio', name: 'Voice Studio', icon: AudioLines },
     { id: 'voice-lab', name: 'Voice Lab', icon: Mic },
@@ -48,7 +51,7 @@ export function Studio({ section }: { section: Section }) {
     { id: 'integrations', name: t('Integraciones', 'Integrations'), icon: Radio },
   ] as const;
   const pane = {
-    dashboard: <Dashboard />, voices: <Library />, 'voice-studio': <VoiceStudio />, 'voice-lab': <VoiceLab />,
+    dashboard: <Dashboard />, live: <LiveReady />, voices: <Library />, 'voice-studio': <VoiceStudio />, 'voice-lab': <VoiceLab />,
     moderation: <Moderation />, settings: <Settings />, integrations: <Integrations />,
   }[section];
 
@@ -199,6 +202,7 @@ function Integrations() {
     [t('Generación de audio', 'Audio generation'), latencyDetail.generate],
     [t('Decodificación', 'Decoding'), latencyDetail.decode],
     [t('Inicio confirmado en OBS', 'Start confirmed by OBS'), latencyDetail.obsStart],
+    [t('Intervalo entre mensajes', 'Gap between messages'), latencyDetail.gap],
   ] : [];
   return <>
     <PageTitle title={t('Integraciones y diagnóstico', 'Integrations and diagnostics')} description={t('Conecta tu chat y configura la salida de voz para el directo.', 'Connect your chat and set up the voice output for your stream.')} />
@@ -206,6 +210,7 @@ function Integrations() {
     <KickPanel />
     <TikTokPanel />
     <ObsPanel />
+    <AudioMixer />
     <section className="panel rows-panel"><h2>{t('Estado local', 'Local status')}</h2>
       <dl className="data-list">
         <div><dt>Kokoro</dt><dd>{modelStatus?.installed ? (modelStatus.fast?.installed ? 'FP32' : 'INT8') : modelStatus ? t('Servicio activo · modelo pendiente', 'Service online · model pending') : t('Servicio sin iniciar', 'Service offline')}</dd></div>
@@ -213,7 +218,8 @@ function Integrations() {
         <div><dt>Web Speech</dt><dd>{browser.length} {t('voces locales', 'local voices')}</dd></div>
         <div><dt>{t('Preparación hasta enviar a la salida', 'Preparation to output handoff')}</dt>
           <dd>{latency === null ? t('Sin medición', 'No measurement') : latency + ' ms'}
-            {latencyDetail?.cached && ' · ' + t('audio reutilizado', 'cached audio')}</dd></div>
+            {latencyDetail?.cached && ' · ' + t('audio reutilizado', 'cached audio')}
+            {latencyDetail?.prepared && ' · ' + t('audio preparado durante el mensaje anterior', 'audio prepared during the previous message')}</dd></div>
         {timings.map(([label, duration]) => duration !== undefined &&
           <div key={label}><dt>{label}</dt><dd>{Math.round(duration)} ms</dd></div>)}
       </dl>

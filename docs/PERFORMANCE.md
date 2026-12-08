@@ -75,3 +75,15 @@ El ensayo incremental con el decodificador original en CPU entregó el primer au
 Para habilitar el modo rápido en otro entorno de pruebas compatible, usa el Python CUDA existente con PyTorch 2.8 y Qwen-TTS 0.1.1. Coloca el paquete MIT `faster-qwen3-tts==0.2.5` sin sus dependencias en una carpeta separada, por ejemplo con `uv pip install --no-deps --target <carpeta> faster-qwen3-tts==0.2.5`. Configura `STREAMVOX_VOICE_LAB_CUDA_PYTHON` con ese ejecutable y `STREAMVOX_VOICE_LAB_CUDA_GRAPHS_PATH` con la carpeta del paquete. El modo requiere 4400 MiB libres al activarse y puede volver a CPU si la memoria cambia. Selecciona **Cargar modelo** en Voice Lab para anticipar la carga y la captura de los grafos. El benchmark admite `--device cuda-graphs` con esas variables. [Versión 0.2.5 en PyPI](https://pypi.org/project/faster-qwen3-tts/0.2.5/).
 
 Desde la beta.5, el instalador de Windows ofrece **Voice Lab → Descargar aceleración NVIDIA** al detectar una tarjeta compatible. El paquete descarga el entorno CUDA aislado en los datos de StreamVox y comparte el modelo de Voice Lab. Después de instalarlo, elige **NVIDIA CUDA · rápido (experimental)**. Con una voz propia seleccionada para el chat, pulsa **Preparar** junto al nombre de la voz para dejar cargada su referencia y adelantar la primera inferencia de CUDA. En equipos sin una GPU compatible, Piper y las voces del sistema siguen disponibles para la lectura de chat.
+
+StreamVox conserva el procesador elegido en Voice Lab. CPU es el valor inicial en una instalación nueva. El worker comprueba CUDA y la VRAM disponible antes de cargar pesos en la GPU, también cuando recupera una elección guardada. La carga en memoria y la preparación de la voz se repiten al reiniciar el servicio.
+
+### Preparación del siguiente mensaje
+
+Con **Reproducción automática**, StreamVox puede preparar un mensaje admitido por la cola mientras se reproduce el anterior. Aplica a Kokoro, Piper y Voice Lab. Solo mantiene una preparación por adelantado y la descarta si cambia el siguiente mensaje, cambia su configuración de voz o caduca. Las voces del navegador y las APIs de voz se solicitan al llegar su turno.
+
+Al cancelar una preparación de Voice Lab con el motor ya cargado, el worker tiene hasta cuatro segundos para terminar y descartar el audio sin perder el modelo caliente. La solicitud del mismo motor que sí se va a reproducir espera a que se libere ese turno.
+
+El audio preparado se guarda en memoria. Para OBS, el estudio lo entrega al servicio local cuando comienza su turno. **Integraciones → Estado local** muestra el intervalo entre mensajes de la misma salida y si la última reproducción usó audio preparado. En el escritorio, el intervalo se mide entre el fin y el inicio que registra Web Audio. Para OBS se mide entre las confirmaciones de su fuente de navegador.
+
+En la prueba controlada del escritorio, con 720 ms de espera de síntesis simulada y reproducción real en Web Audio, el intervalo bajó de **771 ms a 19 ms**. En la fuente de OBS se verificó con Kokoro que el segundo mensaje se sintetiza mientras suena el primero y se entrega una sola vez al llegar su turno.

@@ -62,6 +62,26 @@ test('Kokoro real audio from queue, pause and skip', async ({ page, request }) =
   await expect(page.getByText('En espera', { exact: true })).toBeVisible();
 });
 
+test('audio mixer keeps independent gains and mute states at narrow widths', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#studio/integrations');
+  const mixer = page.getByRole('region', { name: 'Mezclador de audio' });
+  const desktop = mixer.getByRole('slider', { name: 'Volumen · Audio de escritorio' });
+  const obs = mixer.getByRole('slider', { name: 'Volumen · Salida OBS' });
+  await desktop.press('Home');
+  await desktop.press('ArrowRight');
+  await obs.press('End');
+  await mixer.getByRole('button', { name: 'Silenciar audio · Audio de escritorio' }).press('Space');
+  await expect(mixer.getByRole('button', { name: 'Activar sonido · Audio de escritorio' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(mixer.getByRole('button', { name: 'Silenciar audio · Salida OBS' })).toHaveAttribute('aria-pressed', 'false');
+  await page.reload();
+  await expect(desktop).toHaveValue('-41.5');
+  await expect(obs).toHaveValue('12');
+  await expect(mixer.getByRole('button', { name: 'Activar sonido · Audio de escritorio' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(mixer.getByRole('meter', { name: 'Pico de señal de voz · Audio de escritorio' })).toHaveAttribute('value', '0');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
 test('voice selection stays separate from audible sample preparation', async ({ page }) => {
   const server = 'http://127.0.0.1:4783/v1';
   const accessHeaders = {

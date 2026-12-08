@@ -65,14 +65,14 @@ try {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'requirements.lock') -Destination $appFiles
     $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
     $icon = (Resolve-Path 'apps/desktop/src-tauri/icons/icon.ico').Path
-    & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /reference:System.Net.Http.dll "/reference:$sdkCore" "/reference:$sdkForms" "/win32icon:$icon" "/out:$appFiles\StreamVox.exe" (Join-Path $PSScriptRoot 'Launcher.cs') (Join-Path $PSScriptRoot 'ProcessJob.cs')
+    & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /reference:System.Net.Http.dll "/reference:$sdkCore" "/reference:$sdkForms" "/win32icon:$icon" "/out:$appFiles\StreamVox.exe" (Join-Path $PSScriptRoot 'Launcher.cs') (Join-Path $PSScriptRoot 'ProcessJob.cs') (Join-Path $PSScriptRoot 'LocalService.cs')
     Assert-Exit 'Compilación de StreamVox.exe'
     & $InnoCompiler "/DStagePath=$staging" "/DOutputPath=$output" (Join-Path $PSScriptRoot 'StreamVox.iss')
     Assert-Exit 'Creación del instalador'
 } finally {
     Pop-Location
 }
-$installer = Get-Item -LiteralPath (Join-Path $output 'StreamVox-0.2.0-beta.5-Windows-x64-Setup.exe')
+$installer = Get-Item -LiteralPath (Join-Path $output 'StreamVox-0.2.0-beta.6-Windows-x64-Setup.exe')
 $digest = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
 "$digest  $($installer.Name)" | Set-Content -LiteralPath ($installer.FullName + '.sha256') -Encoding ascii
 $installer

@@ -41,6 +41,12 @@ export class VoiceRotation {
   private cycles = new Map<string, { used: Set<string>; last?: string }>();
 
   pick(language: string, voices: Voice[]): Voice | undefined {
+    const selection = this.reserve(language, voices);
+    selection?.commit();
+    return selection?.voice;
+  }
+
+  reserve(language: string, voices: Voice[]) {
     const available = new Map<string, Voice>();
     for (const voice of voices) {
       available.set(voiceKey(voice), voice);
@@ -53,21 +59,19 @@ export class VoiceRotation {
     }
     if (!available.size) return;
 
-    const cycle = this.cycles.get(language) ?? { used: new Set<string>() };
-    for (const key of cycle.used) {
-      if (!available.has(key)) cycle.used.delete(key);
-    }
-    let remaining = [...available.keys()].filter(key => !cycle.used.has(key));
+    const previous = this.cycles.get(language);
+    const used = new Set(previous ? [...previous.used].filter(key => available.has(key)) : []);
+    let remaining = [...available.keys()].filter(key => !used.has(key));
     if (!remaining.length) {
-      cycle.used.clear();
+      used.clear();
       remaining = [...available.keys()];
     }
-    if (remaining.length > 1) remaining = remaining.filter(key => key !== cycle.last);
+    if (remaining.length > 1) remaining = remaining.filter(key => key !== previous?.last);
 
     const chosen = remaining[Math.floor(Math.random() * remaining.length)];
-    cycle.used.add(chosen);
-    cycle.last = chosen;
-    this.cycles.set(language, cycle);
-    return available.get(chosen);
+    return {
+      voice: available.get(chosen)!,
+      commit: () => { used.add(chosen); this.cycles.set(language, { used, last: chosen }); },
+    };
   }
 }

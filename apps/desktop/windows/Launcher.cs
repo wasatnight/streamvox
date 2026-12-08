@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -16,21 +17,26 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("StreamVox by VoxTexto")]
 [assembly: AssemblyProduct("StreamVox by VoxTexto")]
 [assembly: AssemblyCompany("VoxTexto")]
-[assembly: AssemblyVersion("0.2.0.5")]
-[assembly: AssemblyInformationalVersion("0.2.0-beta.5")]
+[assembly: AssemblyVersion("0.2.0.6")]
+[assembly: AssemblyInformationalVersion("0.2.0-beta.6")]
 
 internal sealed class Studio : Form
 {
-    private const string Address = "http://127.0.0.1:4783";
+    private const string Address = LocalService.Address;
+    private const string InstanceName = @"Local\StreamVox-by-VoxTexto";
+    private const string WindowTitle = "StreamVox by VoxTexto";
     private const int DwmCaptionColor = 35;
     private const int DwmTextColor = 36;
     private const int DwmDefaultColor = -1;
     private readonly string root = AppDomain.CurrentDomain.BaseDirectory;
     private readonly string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StreamVox");
     private readonly Label message = new Label { AutoSize = true, ForeColor = Color.White, MaximumSize = new Size(560, 0) };
-    private readonly Button retry = new Button { Text = "Reintentar", AutoSize = true, Visible = false };
-    private readonly Button logs = new Button { Text = "Abrir registro", AutoSize = true, Visible = false };
-    private readonly FlowLayoutPanel progress = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, Padding = new Padding(24) };
+    private readonly Label heading = new Label { Text = WindowTitle, AutoSize = true };
+    private readonly Button retry = new Button { AutoSize = true, Visible = false };
+    private readonly Button recover = new Button { AutoSize = true, Visible = false };
+    private readonly Button logs = new Button { AutoSize = true, Visible = false };
+    private readonly FlowLayoutPanel progress = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoScroll = true, WrapContents = false,
+        FlowDirection = FlowDirection.TopDown, Padding = new Padding(24) };
     private readonly CancellationTokenSource closing = new CancellationTokenSource();
     private readonly object processLock = new object();
     private readonly object logLock = new object();
@@ -43,34 +49,121 @@ internal sealed class Studio : Form
     private static void Main()
     {
         bool first;
-        using (var instance = new Mutex(true, @"Local\StreamVox-by-VoxTexto", out first))
+        bool newFocus;
+        using (var focus = new EventWaitHandle(false, EventResetMode.AutoReset, InstanceName + "-focus", out newFocus))
+        using (var instance = new Mutex(false, InstanceName))
         {
+            try { first = instance.WaitOne(0); }
+            catch (AbandonedMutexException) { first = true; }
             if (!first)
             {
-                MessageBox.Show("StreamVox ya está abierto.", "StreamVox");
+                if (!newFocus) focus.Set();
+                else if (!FocusLegacyWindow())
+                    MessageBox.Show(Copy("StreamVox ya está abierto.", "StreamVox is already open."), "StreamVox");
                 return;
             }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new Studio());
+            using (var studio = new Studio())
+            {
+                RegisteredWaitHandle signal = null;
+                studio.Shown += delegate {
+                    signal = ThreadPool.RegisterWaitForSingleObject(focus, delegate {
+                        try { studio.BeginInvoke((Action)studio.FocusWindow); }
+                        catch (InvalidOperationException) { }
+                    }, null, Timeout.Infinite, false);
+                };
+                try { Application.Run(studio); }
+                finally
+                {
+                    if (signal != null) signal.Unregister(null);
+                    instance.ReleaseMutex();
+                }
+            }
         }
+    }
+
+    private static string Copy(string es, string en) { return CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "es" ? es : en; }
+
+    private void FocusWindow()
+    {
+        if (IsDisposed || closing.IsCancellationRequested) return;
+        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        Activate();
+        if (Form.ActiveForm != this) FlashWindow(Handle, true);
+    }
+
+    private static bool FocusLegacyWindow()
+    {
+        foreach (var candidate in Process.GetProcessesByName("StreamVox"))
+        {
+            using (candidate)
+            {
+                try
+                {
+                    if (candidate.MainWindowTitle != WindowTitle || !String.Equals(candidate.MainModule.FileName,
+                        Application.ExecutablePath, StringComparison.OrdinalIgnoreCase)) continue;
+                    ShowWindowAsync(candidate.MainWindowHandle, 9);
+                    if (!SetForegroundWindow(candidate.MainWindowHandle)) FlashWindow(candidate.MainWindowHandle, true);
+                    return true;
+                }
+                catch (System.ComponentModel.Win32Exception) { }
+                catch (InvalidOperationException) { }
+            }
+        }
+        return false;
     }
 
     public Studio()
     {
-        Text = "StreamVox by VoxTexto";
+        Text = WindowTitle;
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(1260, 820);
         MinimumSize = new Size(380, 580);
         BackColor = Color.FromArgb(21, 14, 30);
+        heading.Font = new Font("Segoe UI", 22, FontStyle.Bold);
         message.Font = new Font("Segoe UI", 12);
-        progress.Controls.AddRange(new Control[] { message, retry, logs });
+        message.Margin = new Padding(3, 10, 3, 18);
+        retry.Text = Copy("Reintentar", "Retry");
+        recover.Text = Copy("Cerrar servicio local y reintentar", "Close local service and retry");
+        logs.Text = Copy("Abrir registro", "Open log");
+        FormatProgress();
+        progress.Controls.AddRange(new Control[] { heading, message, recover, retry, logs });
+        progress.Resize += delegate { message.MaximumSize = new Size(Math.Max(250, Math.Min(progress.ClientSize.Width - 55, 600)), 0); };
         Controls.Add(progress);
         Shown += async delegate { await Start(); };
         retry.Click += async delegate { await Start(); };
-        logs.Click += delegate { if (Directory.Exists(data)) Process.Start("explorer.exe", Quote(data)); };
-        FormClosing += delegate { closing.Cancel(); Stop(); };
+        recover.Click += async delegate { await Start(true); };
+        logs.Click += delegate {
+            string file = Path.Combine(data, "launcher.log");
+            if (File.Exists(file)) Process.Start("explorer.exe", "/select," + Quote(file));
+            else if (Directory.Exists(data)) Process.Start("explorer.exe", Quote(data));
+        };
+        FormClosing += delegate {
+            try { RequestGracefulExit(); }
+            finally { closing.Cancel(); Stop(); }
+        };
+    }
+
+    private void FormatProgress()
+    {
+        if (progress == null) return;
+        bool highContrast = SystemInformation.HighContrast;
+        progress.BackColor = highContrast ? SystemColors.Window : Color.FromArgb(21, 14, 30);
+        heading.ForeColor = message.ForeColor = highContrast ? SystemColors.WindowText : Color.FromArgb(252, 242, 255);
+        foreach (var button in new[] { recover, retry, logs })
+        {
+            bool primary = button != logs;
+            button.FlatStyle = highContrast ? FlatStyle.Standard : FlatStyle.Flat;
+            button.UseVisualStyleBackColor = highContrast;
+            button.BackColor = highContrast ? SystemColors.Control : primary ? Color.FromArgb(240, 155, 217) : Color.FromArgb(52, 32, 67);
+            button.ForeColor = highContrast ? SystemColors.ControlText : primary ? Color.FromArgb(38, 15, 48) : Color.FromArgb(252, 242, 255);
+            button.FlatAppearance.BorderColor = Color.FromArgb(121, 87, 135);
+            button.Padding = new Padding(12, 5, 12, 5);
+            button.Margin = new Padding(3, 2, 3, 7);
+            button.MinimumSize = new Size(135, 39);
+        }
     }
 
     protected override void OnHandleCreated(EventArgs e)
@@ -95,6 +188,7 @@ internal sealed class Studio : Form
     {
         base.OnSystemColorsChanged(e);
         ApplyCaptionColors(ActiveForm == this);
+        FormatProgress();
     }
 
     private void ApplyCaptionColors(bool active)
@@ -116,19 +210,23 @@ internal sealed class Studio : Form
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+    [DllImport("user32.dll")] private static extern bool ShowWindowAsync(IntPtr window, int command);
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool FlashWindow(IntPtr window, bool invert);
 
-    private async Task Start()
+    private async Task Start(bool replaceDevelopment = false)
     {
-        retry.Visible = logs.Visible = false;
-        message.Text = "Iniciando StreamVox…";
+        retry.Visible = logs.Visible = recover.Visible = false;
+        heading.Text = WindowTitle;
+        message.Text = Copy("Iniciando StreamVox…", "Starting StreamVox…");
         try
         {
             Directory.CreateDirectory(data);
             using (var http = new HttpClient(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false }))
             {
                 http.Timeout = TimeSpan.FromSeconds(1);
-                if (await Reached(http, "/v1/status", null))
-                    throw new InvalidOperationException("El puerto 4783 ya está en uso. Cierra la otra instancia o el entorno de desarrollo y reintenta.");
+                http.MaxResponseContentBufferSize = 8192;
+                if (!await EnsureLocalPort(http, replaceDevelopment)) return;
 
                 CoreWebView2Environment.GetAvailableBrowserVersionString();
                 lock (processLock) { job = new ProcessJob(); }
@@ -159,7 +257,14 @@ internal sealed class Studio : Form
                 {
                     closing.Token.ThrowIfCancellationRequested();
                     if (service.HasExited || attempt >= 40)
+                    {
+                        if (service.HasExited && !LocalService.PortAvailable())
+                        {
+                            Stop();
+                            if (!await EnsureLocalPort(http, false)) return;
+                        }
                         throw new InvalidOperationException("El servicio de voz no arrancó. Consulta el registro y vuelve a intentarlo.");
+                    }
                     if (await Reached(http, "/v1/desktop/ready", token)) break;
                     await Task.Delay(400, closing.Token);
                 }
@@ -197,6 +302,7 @@ internal sealed class Studio : Form
             if (closing.IsCancellationRequested || IsDisposed) return;
             if (browser != null) { browser.Dispose(); browser = null; }
             WriteLog(error.ToString());
+            heading.Text = Copy("StreamVox necesita atención", "StreamVox needs attention");
             message.Text = error is WebView2RuntimeNotFoundException
                 ? "Falta Microsoft Edge WebView2. Ejecuta el instalador con conexión y vuelve a abrir StreamVox."
                 : error.Message;
@@ -204,10 +310,56 @@ internal sealed class Studio : Form
         }
     }
 
+    private async Task<bool> EnsureLocalPort(HttpClient http, bool replaceDevelopment)
+    {
+        if (LocalService.PortAvailable()) return true;
+        var existing = await LocalService.Identify(http, data, closing.Token);
+        if (existing != null && (existing.IsOrphan || existing.Development && replaceDevelopment))
+        {
+            message.Text = Copy("Cerrando el servicio anterior de StreamVox…", "Closing the previous StreamVox service…");
+            var result = await existing.RequestShutdown(http, closing.Token);
+            if (result == HttpStatusCode.NoContent)
+            {
+                for (var attempt = 0; attempt < 30; attempt++)
+                {
+                    if (LocalService.PortAvailable()) return true;
+                    await Task.Delay(200, closing.Token);
+                }
+            }
+            ShowPortConflict(existing, result == HttpStatusCode.Conflict
+                ? Copy("El estudio de desarrollo tiene una conexión o un trabajo en curso. Detén esa actividad y reintenta.",
+                    "The development studio has an active connection or job. Stop that activity and retry.")
+                : Copy("El servicio anterior todavía no liberó el puerto 4783. Espera un momento y reintenta.",
+                    "The previous service has not released port 4783 yet. Wait a moment and retry."));
+            return false;
+        }
+        if (LocalService.PortAvailable()) return true;
+        ShowPortConflict(existing, existing == null
+            ? Copy("Otra aplicación o una versión anterior sin verificación usa el puerto 4783. Ciérrala desde su ventana y pulsa Reintentar. StreamVox necesita ese puerto para conservar los enlaces de OBS y Twitch.",
+                "Another app or an older unverified version is using port 4783. Close it from its window and select Retry. StreamVox keeps this port for OBS and Twitch links.")
+            : existing.Development
+                ? Copy("El estudio de desarrollo de StreamVox está abierto. Puedes cerrar su servicio local desde aquí y continuar.",
+                    "The StreamVox development studio is open. You can close its local service here and continue.")
+                : Copy("El servicio pertenece a otra sesión activa de StreamVox. Cierra esa ventana y vuelve a intentarlo.",
+                    "The service belongs to another active StreamVox session. Close that window and retry."));
+        return false;
+    }
+
+    private void ShowPortConflict(LocalService existing, string detail)
+    {
+        WriteLog(existing == null ? "Port 4783 occupied by an unverified process." :
+            existing.Development ? "Port 4783 occupied by the verified development service." :
+            "Port 4783 occupied by a verified desktop service.");
+        heading.Text = Copy("El puerto 4783 está ocupado", "Port 4783 is in use");
+        message.Text = detail;
+        recover.Visible = existing != null && existing.Development;
+        retry.Visible = logs.Visible = true;
+    }
+
     private static bool TryLocalUri(string value, out Uri uri)
     {
         return Uri.TryCreate(value, UriKind.Absolute, out uri) &&
-            uri.Scheme == Uri.UriSchemeHttp && uri.Host == "127.0.0.1" && uri.Port == 4783 &&
+            uri.Scheme == Uri.UriSchemeHttp && uri.Host == "127.0.0.1" && uri.Port == LocalService.Port &&
             uri.UserInfo.Length == 0;
     }
 
@@ -265,7 +417,7 @@ internal sealed class Studio : Form
                 request.Headers.Add("X-StreamVox", "local");
                 if (token != null) request.Headers.Add("X-StreamVox-Desktop", token);
                 using (var response = await http.SendAsync(request, closing.Token))
-                    return token == null || response.StatusCode == HttpStatusCode.NoContent;
+                    return response.StatusCode == HttpStatusCode.NoContent;
             }
         }
         catch (HttpRequestException) { return false; }
@@ -284,10 +436,7 @@ internal sealed class Studio : Form
 
     private Process StartProcess(string path, string arguments, string token)
     {
-        var info = new ProcessStartInfo(path, arguments) {
-            WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardOutput = true, RedirectStandardError = true
-        };
+        var info = new ProcessStartInfo(path, arguments) { WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true };
         if (String.IsNullOrWhiteSpace(info.EnvironmentVariables["UV_CACHE_DIR"]))
             info.EnvironmentVariables["UV_CACHE_DIR"] = Path.Combine(data, "uv-cache");
         if (String.IsNullOrWhiteSpace(info.EnvironmentVariables["UV_PYTHON_INSTALL_DIR"]))
@@ -295,32 +444,20 @@ internal sealed class Studio : Form
         info.EnvironmentVariables["UV_NO_MODIFY_PATH"] = "1";
         info.EnvironmentVariables["UV_NO_PROGRESS"] = "1";
         info.EnvironmentVariables["PYTHONUTF8"] = "1";
+        info.EnvironmentVariables["PYTHONUNBUFFERED"] = "1";
         info.EnvironmentVariables["PYTHONNOUSERSITE"] = "1";
         if (token != null)
         {
             info.EnvironmentVariables["STREAMVOX_DATA"] = Path.Combine(data, "data");
             info.EnvironmentVariables["STREAMVOX_WEB_DIST"] = Path.Combine(root, "web");
             info.EnvironmentVariables["STREAMVOX_DESKTOP_SESSION"] = token;
+            using (var owner = Process.GetCurrentProcess())
+                info.EnvironmentVariables["STREAMVOX_DESKTOP_OWNER"] = owner.Id.ToString(CultureInfo.InvariantCulture);
         }
         lock (processLock)
         {
             closing.Token.ThrowIfCancellationRequested();
-            var process = Process.Start(info);
-            try
-            {
-                job.Add(process);
-                process.OutputDataReceived += delegate(object sender, DataReceivedEventArgs e) { WriteLog(e.Data); };
-                process.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs e) { WriteLog(e.Data); };
-                process.BeginOutputReadLine();
-                process.BeginErrorReadLine();
-                return process;
-            }
-            catch
-            {
-                if (!process.HasExited) process.Kill();
-                process.Dispose();
-                throw;
-            }
+            return job.Start(info, Path.Combine(data, "launcher.log"));
         }
     }
 
@@ -333,6 +470,35 @@ internal sealed class Studio : Form
             job = null;
             if (service != null) { service.Dispose(); service = null; }
         }
+    }
+
+    private void RequestGracefulExit()
+    {
+        if (service == null || service.HasExited) return;
+        try
+        {
+            int pid;
+            using (var process = Process.GetCurrentProcess()) pid = process.Id;
+            bool requested = Task.Run(async delegate {
+                using (var http = new HttpClient(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false }))
+                using (var timeout = new CancellationTokenSource(900))
+                {
+                    http.MaxResponseContentBufferSize = 8192;
+                    var existing = await LocalService.Identify(http, data, timeout.Token);
+                    if (existing == null || existing.Development || existing.Owner != pid)
+                    {
+                        WriteLog("Desktop service could not be verified for graceful shutdown.");
+                        return false;
+                    }
+                    var response = await existing.RequestShutdown(http, timeout.Token);
+                    if (response != HttpStatusCode.NoContent) WriteLog("Desktop shutdown HTTP status: " + (int)response);
+                    return response == HttpStatusCode.NoContent;
+                }
+            }).GetAwaiter().GetResult();
+            if (requested && !service.WaitForExit(1500)) WriteLog("Desktop service did not exit within the grace period.");
+        }
+        catch (HttpRequestException) { WriteLog("Desktop service did not respond to the shutdown request."); }
+        catch (TaskCanceledException) { WriteLog("Desktop service shutdown request timed out."); }
     }
 
     private void WriteLog(string line)

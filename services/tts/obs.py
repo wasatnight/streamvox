@@ -11,10 +11,13 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 import tiktok_alerts
+from voice_apis import validate_wave
 
 router = APIRouter()
 STATIC = Path(__file__).with_name("obs_source")
+CLIP_LIMIT = 16 * 1024 * 1024
 SECURE = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; media-src blob:; base-uri 'none'; frame-ancestors 'none'",
     "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff",
@@ -56,7 +59,7 @@ class Bridge:
         self.receiver_until = 0.0
         self.playback = None
         self.playback_until = 0.0
-        self.clip = None
+        self.clips = {}
 
     def configure_storage(self, path):
         self.token_file = path
@@ -82,7 +85,8 @@ class Bridge:
                 token = secrets.token_urlsafe(32)
                 self.save_token(token)
                 self.token = token
-                self.receiver = self.playback = self.clip = None
+                self.receiver = self.playback = None
+                self.clips.clear()
                 self.receiver_until = self.playback_until = 0.0
             return "http://127.0.0.1:4783/obs#" + self.token
 
@@ -97,17 +101,23 @@ class Bridge:
             self.receiver = None
         if self.playback_until <= now:
             self.playback = None
-        if self.clip and self.clip[2] <= now:
-            self.clip = None
+        for clip, (_, expires) in list(self.clips.items()):
+            if expires <= now:
+                del self.clips[clip]
 
     def stage(self, clip, wav):
         with self.lock:
             self.cleanup()
             if self.receiver is None:
                 raise HTTPException(409, "obs_unavailable")
-            if len(wav) > 16 * 1024 * 1024:
+            if len(wav) > CLIP_LIMIT:
                 raise HTTPException(413, "obs_clip_size")
-            self.clip = (clip, wav, time.monotonic() + 240)
+            self.clips.pop(clip, None)
+            self.clips[clip] = (wav, time.monotonic() + 240)
+            if len(self.clips) > 2:
+                active = self.playback.id if self.playback and self.playback.route == "obs" else None
+                obsolete = next(key for key in self.clips if key != active and key != clip)
+                del self.clips[obsolete]
 
     def studio_status(self, item=None):
         with self.lock:
@@ -116,12 +126,11 @@ class Bridge:
                 if item.state == "stopped":
                     if self.playback and self.playback.id == item.id:
                         self.playback = None
-                    if self.clip and self.clip[0] == item.id:
-                        self.clip = None
+                    self.clips.pop(item.id, None)
                 else:
                     if item.route == "obs" and self.receiver is None:
                         raise HTTPException(409, "obs_unavailable")
-                    if item.route == "obs" and (not self.clip or self.clip[0] != item.id):
+                    if item.route == "obs" and item.id not in self.clips:
                         raise HTTPException(409, "obs_clip_missing")
                     item.wave = wave_values(item.wave)
                     self.playback = item
@@ -152,9 +161,10 @@ class Bridge:
             self.cleanup()
             if not self.receiver or self.receiver.id != consumer:
                 raise HTTPException(403, "obs_receiver")
-            if not self.playback or self.playback.route != "obs" or self.playback.id != clip or not self.clip or self.clip[0] != clip:
+            data = self.clips.get(clip)
+            if not self.playback or self.playback.route != "obs" or self.playback.id != clip or data is None:
                 raise HTTPException(404, "obs_clip_missing")
-            return self.clip[1]
+            return data[0]
 
 
 bridge = Bridge()
@@ -173,6 +183,18 @@ def status():
 @router.post("/v1/obs/playback")
 def playback(item: Playback):
     return bridge.studio_status(item)
+
+
+@router.post("/v1/obs/stage/{clip}", status_code=204)
+async def stage_prepared_audio(request: Request, clip: UUID):
+    contents = bytearray()
+    async for chunk in request.stream():
+        if len(contents) + len(chunk) > CLIP_LIMIT:
+            raise HTTPException(413, "obs_clip_size")
+        contents.extend(chunk)
+    wav = await run_in_threadpool(validate_wave, bytes(contents))
+    bridge.stage(clip, wav)
+    return Response(status_code=204)
 
 
 @router.get("/obs")

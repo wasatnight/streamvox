@@ -91,6 +91,8 @@ test('shows stable author colors and platform marks, then rotates through the qu
   expect(new Set(chosen.slice(0, 3))).toEqual(new Set(['ef_dora', 'em_alex', 'em_santa']));
   expect(chosen[3]).not.toBe(chosen[2]);
   expect(spoken).toEqual(['Luna. Saludos al estudio.', 'Mar. Llegó la segunda voz.', 'Luna. Seguimos probando el chat.', 'Mar. La cola empieza otro ciclo.']);
+  await expect(page.getByText('0 / 20 en espera')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Reproductor' }).getByText('En espera', { exact: true })).toBeVisible();
   await announce.uncheck();
   await publish('Luna', 'twitch', 'Ahora se lee solo el comentario.');
   await expect.poll(() => spoken.length).toBe(5);

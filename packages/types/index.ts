@@ -27,9 +27,18 @@ export type Voice = {
 };
 export type Playback = {
   pause(): void; resume(): void; stop(): void; setVolume(value: number): void; done: Promise<void>;
-  timing?: { request: number; decode?: number; engine?: number; startup?: number; load?: number; prompt?: number; generate?: number; cached: boolean };
+  setMuted?(muted: boolean): void;
+  timing?: { request: number; decode?: number; engine?: number; startup?: number; load?: number; prompt?: number; generate?: number; cached: boolean; prepared?: boolean };
   startedAt?: Promise<number | null>;
 };
+export type SpeechRequest = {
+  text: string; synthesisText?: string; voice: Voice; speed: number; volume: number; muted?: boolean;
+  sink: string; output: OutputRoute; title: string; source: string; sample?: boolean; platform?: Platform; authorColor?: string;
+};
+export type PreparedSpeech = {
+  audio: ArrayBuffer | AudioBuffer;
+  timing: NonNullable<Playback['timing']>;
+};
 export interface TTSEngine {
-  start(request: { text: string; synthesisText?: string; voice: Voice; speed: number; volume: number; sink: string; output: OutputRoute; title: string; source: string; sample?: boolean; platform?: Platform; authorColor?: string }, signal: AbortSignal): Promise<Playback>;
+  start(request: SpeechRequest, signal: AbortSignal, prepared?: PreparedSpeech): Promise<Playback>;
 }

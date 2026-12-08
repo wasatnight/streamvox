@@ -1,6 +1,6 @@
 # StreamVox by VoxTexto
 
-**Windows 10/11 x64** · [Descargar instalador (.exe)](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.2/StreamVox-0.2.0-beta.2-Windows-x64-Setup.exe) · [Descargar en ZIP](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.2/StreamVox-0.2.0-beta.2-Windows-x64-Setup.zip) · [Ver la beta y su SHA-256](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.2)
+**Windows 10/11 x64** · [Descargar instalador (.exe)](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.6/StreamVox-0.2.0-beta.6-Windows-x64-Setup.exe) · [Descargar en ZIP](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.6/StreamVox-0.2.0-beta.6-Windows-x64-Setup.zip) · [Ver la beta y su SHA-256](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.6)
 
 **DEL CHAT A LA VOZ.** Tu comunidad nunca había sonado así.
 
@@ -10,7 +10,7 @@ Estudio local de voz para streamers. Lee el chat de Twitch, Kick, TikTok LIVE y 
 
 ## Beta para Windows
 
-Descarga el archivo **Setup.exe** de [StreamVox 0.2.0 beta 2](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.2) para Windows 10/11 de 64 bits. La primera apertura necesita Internet para preparar los motores. [Guía de Windows](docs/WINDOWS.md).
+Descarga el archivo **Setup.exe** de [StreamVox 0.2.0 beta 6](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.6) para Windows 10/11 de 64 bits. La primera apertura necesita Internet para preparar los motores. [Guía de Windows](docs/WINDOWS.md).
 
 ## Prueba rápida
 

@@ -41,6 +41,29 @@ def test_nvidia_package_reuses_existing_cuda_python_and_never_loads_or_downloads
     assert not (tmp_path / "model").exists()
 
 
+def test_explicit_processor_choice_survives_restart_and_missing_runtime_falls_back(tmp_path, monkeypatch):
+    monkeypatch.delenv("STREAMVOX_VOICE_LAB_CUDA_PYTHON", raising=False)
+    monkeypatch.delenv("STREAMVOX_VOICE_LAB_CUDA_GRAPHS_PATH", raising=False)
+    lab = VoiceLab(tmp_path)
+    for executable in (lab.python, lab.cuda_python):
+        executable.parent.mkdir(parents=True)
+        executable.touch()
+    lab.ready.touch()
+    lab.cuda_ready.touch()
+    monkeypatch.setattr(voice_lab_module.subprocess, "run", lambda *_, **__: SimpleNamespace(
+        stdout=json.dumps({"supported": True, "graphs": True, "freeMiB": 4900})))
+    assert VoiceLab(tmp_path).device == "cpu"
+    assert lab.configure_device("cuda-graphs")["device"] == "cuda-graphs"
+    assert VoiceLab(tmp_path).device == "cuda-graphs"
+    lab.cuda_ready.unlink()
+    restarted = VoiceLab(tmp_path)
+    assert restarted.device == "cpu"
+    assert restarted.device_error == "voice_lab_cuda_graphs_unavailable"
+    restarted.configure_device("cpu")
+    lab.cuda_ready.touch()
+    assert VoiceLab(tmp_path).device == "cpu"
+
+
 def clip(level):
     times = np.arange(RATE * 2) / RATE
     pcm = (np.sin(times * 440 * 2 * np.pi) * level * 32767).astype("<i2")
@@ -107,6 +130,29 @@ def test_cancel_terminates_the_waiting_worker(tmp_path):
         lab._call({"text": "hola"}, cancel=event)
     assert raised.value.status_code == 499
     assert killed == [True] and lab.process is None and not lab.prompts
+
+
+def test_cancelled_speculative_reply_keeps_the_warm_worker_and_discards_audio(tmp_path, monkeypatch):
+    lab = VoiceLab(tmp_path)
+    monkeypatch.setattr(lab, "installed", lambda: True)
+    from voice_lab import Recording
+    profile = lab.save(Recording(name="Prueba", language="es", consent=True, clips=[clip(.2)] * 3))
+    event = Event()
+    writes = io.StringIO()
+    lab.responses = SimpleQueue()
+    process = SimpleNamespace(poll=lambda: None, stdin=writes, stdout=io.StringIO())
+    lab.process = process
+
+    def finish_response():
+        event.set()
+        lab.responses.put(json.dumps({"wav": base64.b64encode(b"stale").decode("ascii")}))
+
+    writes.flush = finish_response
+    with pytest.raises(HTTPException) as raised:
+        lab.synthesize_measured(profile["id"], "Hola", 1, cancel=event, prefetch=True)
+    assert raised.value.status_code == 499
+    assert lab.process is process and lab.status()["preparedVoices"] == [profile["id"]]
+    assert not lab.audio_cache
 
 
 def test_http_disconnect_signals_personal_synthesis(monkeypatch):

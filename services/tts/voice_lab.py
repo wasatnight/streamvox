@@ -19,7 +19,7 @@ from uuid import UUID, uuid4
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
-from voice_lab_cuda_graphs import MIN_FREE_MIB as MIN_CUDA_GRAPHS_MIB, PACKAGE_VERSION
+from voice_lab_cuda_graphs import MIN_EAGER_CUDA_MIB, MIN_FREE_MIB as MIN_CUDA_GRAPHS_MIB, PACKAGE_VERSION
 
 RATE = 24_000
 MAX_SECONDS = 9
@@ -29,7 +29,6 @@ MAX_PROMPTS = 3
 CACHE_LIFETIME = 300
 MAX_CACHED_CLIPS = 24
 MAX_CACHED_BYTES = 512 * 1024
-MIN_CUDA_MIB = 4800
 VoiceDevice = Literal["cpu", "cuda", "cuda-graphs"]
 MODEL = "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base"
 
@@ -127,9 +126,26 @@ class VoiceLab:
         self.responses = None
         self.prompts = OrderedDict()
         self.audio_cache = OrderedDict()
+        self.device_file = root / "processor"
         self.device = "cpu"
         self.gpu = None
         self.device_error = None
+        self._load_preferred_device()
+
+    def _load_preferred_device(self):
+        try:
+            previous = self.device_file.read_text(encoding="ascii").strip()
+        except (OSError, UnicodeError):
+            return
+        if previous not in {"cuda", "cuda-graphs"} or not self.installed():
+            return
+        if not self.cuda_python.is_file():
+            self.device_error = "voice_lab_cuda_unavailable"
+        elif previous == "cuda-graphs" and not self.graphs_installed():
+            self.device_error = "voice_lab_cuda_graphs_unavailable"
+        else:
+            # The worker checks the current driver and VRAM again before making any GPU allocations.
+            self.device = previous
 
     def installed(self):
         return self.ready.is_file() and self.python.is_file()
@@ -175,13 +191,20 @@ class VoiceLab:
                         raise HTTPException(409, "voice_lab_cuda_graphs_unavailable")
                     if self.gpu["freeMiB"] < MIN_CUDA_GRAPHS_MIB:
                         raise HTTPException(409, "voice_lab_cuda_graphs_memory")
-                elif self.gpu["freeMiB"] < MIN_CUDA_MIB:
+                elif self.gpu["freeMiB"] < MIN_EAGER_CUDA_MIB:
                     raise HTTPException(409, "voice_lab_cuda_memory")
             if self.device != device:
                 self._stop_worker()
                 self.audio_cache.clear()
                 self.device = device
             self.device_error = None
+            pending = self.device_file.with_suffix(".pending")
+            try:
+                pending.write_text(device + "\n", encoding="ascii")
+                pending.replace(self.device_file)
+            except OSError:
+                logger.exception("Could not save the selected Voice Lab processor")
+                self.device_error = "voice_lab_device_save"
             return self.status()
         finally:
             self.lock.release()
@@ -328,7 +351,7 @@ class VoiceLab:
         env["PYTHONPATH"] = os.pathsep.join(paths)
         return env
 
-    def _call(self, payload, timeout=120, cancel=None):
+    def _call(self, payload, timeout=120, cancel=None, cancel_grace=0):
         deadline = monotonic() + timeout
         if cancel is not None and cancel.is_set():
             raise HTTPException(499, "voice_lab_cancelled")
@@ -363,11 +386,15 @@ class VoiceLab:
 
         # An importing worker may not read its pipe yet. Keep cancellation independent of the write.
         Thread(target=send, daemon=True).start()
+        cancel_deadline = None
         try:
             while True:
                 if cancel is not None and cancel.is_set():
-                    self._stop_worker()
-                    raise HTTPException(499, "voice_lab_cancelled")
+                    if cancel_deadline is None:
+                        cancel_deadline = min(deadline, monotonic() + cancel_grace)
+                    if monotonic() >= cancel_deadline:
+                        self._stop_worker()
+                        raise HTTPException(499, "voice_lab_cancelled")
                 remaining = deadline - monotonic()
                 if remaining <= 0:
                     raise Empty()
@@ -473,7 +500,7 @@ class VoiceLab:
         if len(self.prompts) > MAX_PROMPTS:
             self.prompts.popitem(last=False)
 
-    def synthesize_measured(self, voice: str, text: str, speed: float, cancel=None):
+    def synthesize_measured(self, voice: str, text: str, speed: float, cancel=None, prefetch=False):
         if not self.installed():
             raise HTTPException(409, "voice_lab_model")
         try:
@@ -499,13 +526,16 @@ class VoiceLab:
             request = dict(self._prompt_request(path, prompt_key), text=text, speed=speed)
             try:
                 warm = self.process and self.process.poll() is None
-                reply = self._call(request, timeout=120 if warm else 180, cancel=cancel)
+                options = {"cancel_grace": 4} if prefetch and warm else {}
+                reply = self._call(request, timeout=120 if warm else 180, cancel=cancel, **options)
             except (OSError, HTTPException, subprocess.SubprocessError) as error:
                 if self.device == "cpu" or (isinstance(error, HTTPException) and error.status_code == 499):
                     raise
                 self._restore_cpu()
                 raise HTTPException(503, "voice_lab_cuda_fallback") from error
             self._remember_prompt(prompt_key)
+            if cancel is not None and cancel.is_set():
+                raise HTTPException(499, "voice_lab_cancelled")
             wav = base64.b64decode(reply["wav"], validate=True)
             if len(wav) <= MAX_CACHED_BYTES:
                 self.audio_cache[cache_key] = (monotonic() + CACHE_LIFETIME, wav)

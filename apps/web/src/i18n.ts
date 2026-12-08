@@ -49,6 +49,7 @@ const issues: Record<string, [string, string]> = {
   alert_asset_size: ['El archivo supera el límite de 24 MiB.', 'The file exceeds the 24 MiB limit.'],
   alert_asset_missing: ['El archivo de esta alerta ya no está disponible.', 'This alert’s file is no longer available.'],
   voice_lab_cuda_fallback: ['La síntesis en GPU falló. StreamVox cambió a CPU. Vuelve a reproducir el mensaje.', 'GPU synthesis failed. StreamVox switched to CPU. Play the message again.'],
+  voice_lab_device_save: ['El procesador está activo durante esta sesión. No se pudo guardar la selección.', 'The processor is active for this session. The selection could not be saved.'],
   voice_lab_permission: ['Permite el acceso al micrófono en Windows o en el navegador y vuelve a grabar.', 'Allow access to the microphone in Windows or in your browser and record again.'],
   recording_length: ['Graba la frase completa antes de detener la grabación.', 'Record the complete phrase before stopping.'],
   recording_quiet: ['La toma tiene poco audio. Acércate al micrófono y repítela.', 'The recording is too quiet. Move closer to the microphone and try again.'],

@@ -1,4 +1,4 @@
-import type { EngineId, Playback, TTSEngine, Voice } from '../types';
+import type { EngineId, Playback, PreparedSpeech, SpeechRequest, TTSEngine, Voice } from '../types';
 
 import { localRequest as request } from './local-api';
 import { overlayPlayback } from './obs';
@@ -48,7 +48,7 @@ function completion() {
 }
 
 const browser: TTSEngine = {
-  async start({ text, synthesisText, voice, speed, volume }, signal) {
+  async start({ text, synthesisText, voice, speed, volume, muted = false }, signal) {
     signal.throwIfAborted();
     const native = localVoices().find(item => item.voiceURI === voice.id);
     if (!native) throw Error('voice_unavailable');
@@ -56,9 +56,17 @@ const browser: TTSEngine = {
     const utterance = new SpeechSynthesisUtterance(synthesisText ?? text);
     utterance.voice = native;
     utterance.lang = native.lang;
-    utterance.volume = Math.min(1, volume);
+    utterance.volume = muted ? 0 : Math.min(1, volume);
     utterance.rate = speed;
     let ended = false;
+    let paused = false;
+    let channelMuted = muted;
+    const silentUtterance = muted;
+    const sync = () => {
+      if (ended) return;
+      if (paused || (channelMuted && !silentUtterance)) speech.pause();
+      else if (speech.paused) speech.resume();
+    };
     let cleanup = () => {};
     const done = new Promise<void>((resolve, reject) => {
       const finish = () => { ended = true; cleanup(); window.clearTimeout(timeout); };
@@ -76,7 +84,8 @@ const browser: TTSEngine = {
       speech.speak(utterance);
     });
     return {
-      done, pause: () => speech.pause(), resume: () => speech.resume(),
+      done, pause: () => { paused = true; sync(); }, resume: () => { paused = false; sync(); },
+      setMuted: value => { channelMuted = value; sync(); },
       stop: () => { if (!ended) speech.cancel(); },
       setVolume: () => {},
     };
@@ -98,36 +107,91 @@ const voiceCeilingCurve = Float32Array.from({ length: 4097 }, (_, index) => {
   return Math.sign(sample) * (threshold + range * Math.tanh((magnitude - threshold) / range));
 });
 
-const localSpeech: TTSEngine = {
-  async start({ text, synthesisText, voice, speed, volume, sink, output, title, source, sample, platform, authorColor }, signal) {
-    const clip = output === 'obs' ? crypto.randomUUID() : undefined;
-    if (!clip) unlockAudio();
-    const requested = performance.now();
-    const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(voice.engine === 'personal' ? 185_000 : 60_000)]);
-    const fetchSpeech = () => request('/speech' + (clip ? '?clip=' + clip : ''), {
-      method: 'POST', body: JSON.stringify({ text: synthesisText ?? text, voice: voice.id, speed, engine: voice.engine, sample: Boolean(sample), speaker: voice.speaker ?? 0 }),
-      headers: { 'Content-Type': 'application/json' }, signal: requestSignal,
-    });
-    // A skipped personal clip may still be releasing its worker on the service.
-    const response = await fetchSpeech().catch(async (error: unknown) => {
-      if (voice.engine !== 'personal' || !(error instanceof Error) || error.message !== 'busy') throw error;
-      await new Promise<void>(resolve => setTimeout(resolve, 350));
+type SynthesisRequest = Pick<SpeechRequest, 'text' | 'synthesisText' | 'voice' | 'speed' | 'sample' | 'output'>;
+
+async function fetchSpeech({ text, synthesisText, voice, speed, sample }: SynthesisRequest, signal: AbortSignal, clip?: string, prefetch = false) {
+  const requested = performance.now();
+  const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(voice.engine === 'personal' ? 185_000 : 60_000)]);
+  const send = () => request('/speech' + (clip ? '?clip=' + clip : prefetch ? '?prefetch=true' : ''), {
+    method: 'POST', body: JSON.stringify({ text: synthesisText ?? text, voice: voice.id, speed, engine: voice.engine, sample: Boolean(sample), speaker: voice.speaker ?? 0 }),
+    headers: { 'Content-Type': 'application/json' }, signal: requestSignal,
+  });
+  // A cancelled request can still be releasing its inference worker.
+  let response: Response | undefined;
+  for (const delay of [250, 500, 1000, 0]) {
+    try { response = await send(); break; }
+    catch (error) {
+      if (!delay || prefetch || !(error instanceof Error) || error.message !== 'busy' || !canPrepareSpeech(voice)) throw error;
+      await new Promise<void>(resolve => setTimeout(resolve, delay));
       requestSignal.throwIfAborted();
-      return fetchSpeech();
-    });
-    signal.throwIfAborted();
-    const times = new Map(Array.from((response.headers.get('Server-Timing') ?? '').matchAll(/(synthesis|startup|load|prompt|generate|cache);dur=(\d+(?:\.\d+)?)/g),
-      ([, name, value]) => [name, Number(value)]));
-    const timing: NonNullable<Playback['timing']> = { request: performance.now() - requested, engine: times.get('synthesis'),
-      startup: times.get('startup'), load: times.get('load'), prompt: times.get('prompt'), generate: times.get('generate'), cached: times.has('cache') };
-    if (clip) return { ...overlayPlayback({ id: clip, route: 'obs', title, text, source, gain: volume, platform, authorColor }, signal), timing };
-    const wav = await response.arrayBuffer();
-    signal.throwIfAborted();
-    timing.request = performance.now() - requested;
+    }
+  }
+  signal.throwIfAborted();
+  if (!response) throw Error('speech_failed');
+  const times = new Map(Array.from((response.headers.get('Server-Timing') ?? '').matchAll(/(synthesis|startup|load|prompt|generate|cache);dur=(\d+(?:\.\d+)?)/g),
+    ([, name, value]) => [name, Number(value)]));
+  const timing: NonNullable<Playback['timing']> = { request: performance.now() - requested, engine: times.get('synthesis'),
+    startup: times.get('startup'), load: times.get('load'), prompt: times.get('prompt'), generate: times.get('generate'), cached: times.has('cache') };
+  if (clip) return { timing };
+  const wav = await response.arrayBuffer();
+  signal.throwIfAborted();
+  timing.request = performance.now() - requested;
+  return { timing, wav };
+}
+
+async function decodeSpeech(wav: ArrayBuffer, timing: PreparedSpeech['timing'], signal: AbortSignal) {
+  const decoding = performance.now();
+  const audio = await context!.decodeAudioData(wav);
+  timing.decode = performance.now() - decoding;
+  signal.throwIfAborted();
+  return audio;
+}
+
+export function canPrepareSpeech(voice: Voice) {
+  return voice.engine === 'kokoro' || voice.engine === 'piper' || voice.engine === 'personal';
+}
+
+export async function prepareSpeech(input: SynthesisRequest, signal: AbortSignal): Promise<PreparedSpeech> {
+  const { timing, wav } = await fetchSpeech(input, signal, undefined, true);
+  if (!wav?.byteLength || wav.byteLength > 16 * 1024 * 1024) throw Error('speech_failed');
+  return { timing, audio: input.output === 'obs' ? wav : await decodeSpeech(wav, timing, signal) };
+}
+
+const localSpeech: TTSEngine = {
+  async start(input, signal, prepared) {
+    const { text, sink, output, title, source, platform, authorColor } = input;
+    let { volume, muted = false } = input;
+    if (output === 'obs') {
+      const clip = crypto.randomUUID();
+      const stage = async () => {
+        if (prepared?.audio instanceof ArrayBuffer) {
+          try {
+            await request('/obs/stage/' + clip, {
+              method: 'POST', body: prepared.audio, headers: { 'Content-Type': 'audio/wav' },
+              signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]),
+            });
+            return { ...prepared.timing, prepared: true };
+          } catch { signal.throwIfAborted(); }
+        }
+        return (await fetchSpeech(input, signal, clip)).timing;
+      };
+      const timing = await stage();
+      signal.throwIfAborted();
+      return { ...overlayPlayback({ id: clip, route: 'obs', title, text, source, gain: volume, platform, authorColor }, signal, undefined, muted), timing };
+    }
+    unlockAudio();
+    let buffer: AudioBuffer;
+    let timing: PreparedSpeech['timing'];
+    if (prepared?.audio instanceof AudioBuffer) {
+      buffer = prepared.audio;
+      timing = { ...prepared.timing, prepared: true };
+    } else {
+      const speech = await fetchSpeech(input, signal);
+      if (!speech.wav?.byteLength) throw Error('speech_failed');
+      timing = speech.timing;
+      buffer = await decodeSpeech(speech.wav, timing, signal);
+    }
     const audioContext = context! as AudioContext & { setSinkId?(deviceId: string): Promise<void> };
-    const decoding = performance.now();
-    const buffer = await audioContext.decodeAudioData(wav);
-    timing.decode = performance.now() - decoding;
     signal.throwIfAborted();
     if (typeof audioContext.setSinkId === 'function') await audioContext.setSinkId(sink);
     signal.throwIfAborted();
@@ -135,7 +199,7 @@ const localSpeech: TTSEngine = {
     const meter = audioContext.createAnalyser();
     meter.fftSize = 256;
     const gain = audioContext.createGain();
-    gain.gain.value = volume;
+    gain.gain.value = muted ? 0 : volume;
     const limiter = audioContext.createDynamicsCompressor();
     limiter.threshold.value = -3;
     limiter.knee.value = 4;
@@ -190,7 +254,14 @@ const localSpeech: TTSEngine = {
         elapsed += audioContext.currentTime - started;
         detach();
       },
-      setVolume: value => { gain.gain.setTargetAtTime(value, audioContext.currentTime, 0.015); },
+      setVolume: value => {
+        volume = value;
+        gain.gain.setTargetAtTime(muted ? 0 : volume, audioContext.currentTime, 0.015);
+      },
+      setMuted: value => {
+        muted = value;
+        gain.gain.setTargetAtTime(muted ? 0 : volume, audioContext.currentTime, 0.01);
+      },
     };
   },
 };

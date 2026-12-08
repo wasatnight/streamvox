@@ -1,6 +1,6 @@
 # StreamVox by VoxTexto
 
-**Windows 10/11 x64** · [Download installer (.exe)](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.2/StreamVox-0.2.0-beta.2-Windows-x64-Setup.exe) · [Download as ZIP](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.2/StreamVox-0.2.0-beta.2-Windows-x64-Setup.zip) · [Beta release and SHA-256](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.2)
+**Windows 10/11 x64** · [Download installer (.exe)](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.6/StreamVox-0.2.0-beta.6-Windows-x64-Setup.exe) · [Download as ZIP](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.6/StreamVox-0.2.0-beta.6-Windows-x64-Setup.zip) · [Beta release and SHA-256](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.6)
 
 **FROM CHAT TO VOICE.** Your community has never sounded like this.
 
@@ -8,7 +8,7 @@ A local voice studio for streamers. Get chat from Twitch, Kick, TikTok LIVE, or 
 
 [Spanish README](README.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Installation](docs/INSTALL.md)
 
-Download the [Windows 10/11 x64 beta installer](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.2) from GitHub Releases. The first launch downloads the speech engine dependencies. See the [Windows test guide](docs/WINDOWS.md).
+Download the [Windows 10/11 x64 beta installer](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.6) from GitHub Releases. The first launch downloads the speech engine dependencies. See the [Windows test guide](docs/WINDOWS.md).
 
 ## Run locally
 

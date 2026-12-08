@@ -5,6 +5,7 @@ from importlib.metadata import version
 
 PACKAGE_VERSION = "0.2.5"
 MIN_FREE_MIB = 4400
+MIN_EAGER_CUDA_MIB = 4800
 RESERVE_MIB = 512
 MAX_SEQUENCE_FRAMES = 768
 

@@ -16,6 +16,8 @@ import traceback
 from urllib.request import Request, urlopen
 import wave
 
+from voice_lab_cuda_graphs import MIN_EAGER_CUDA_MIB, MIN_FREE_MIB
+
 MODEL_ID = "Qwen/Qwen3-TTS-12Hz-0.6B-Base"
 REVISION = "5d83992436eae1d760afd27aff78a71d676296fc"
 LANGUAGES = {"es": "Spanish", "en": "English"}
@@ -196,6 +198,10 @@ def main(cache, device="cpu"):
             prepare = job.get("prepare", False)
             load_started = perf_counter()
             if model is None:
+                if device != "cpu":
+                    minimum = MIN_FREE_MIB if device == "cuda-graphs" else MIN_EAGER_CUDA_MIB
+                    if not torch.cuda.is_available() or torch.cuda.mem_get_info(0)[0] < minimum * 1024**2:
+                        raise RuntimeError("Voice Lab CUDA is unavailable or has insufficient free VRAM")
                 path = Path(snapshot_download(
                     MODEL_ID, revision=REVISION, cache_dir=cache, local_files_only=not prepare,
                     allow_patterns=["*.json", "*.txt"],

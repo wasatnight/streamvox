@@ -22,6 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 import kick_relay
+import desktop_instance
 import obs
 import tikfinity
 import tiktok_alerts
@@ -55,6 +56,7 @@ app.include_router(twitch.router)
 app.include_router(kick_relay.router)
 app.include_router(tikfinity.router)
 app.include_router(tiktok_alerts.router)
+app.include_router(desktop_instance.router)
 if DESKTOP_WEB:
     ORIGINS.add("http://127.0.0.1:4783")
     app.mount("/app", StaticFiles(directory=DESKTOP_WEB, html=True))
@@ -69,6 +71,8 @@ fast_job = {"downloading": False, "received": 0, "total": FAST_SIZE, "error": No
 fast_download = threading.Lock()
 sample_cache = OrderedDict()
 sample_lock = threading.Lock()
+prefetch_lock = threading.Lock()
+prefetch_engine = None
 
 
 @app.middleware("http")
@@ -92,6 +96,8 @@ async def local_boundary(request: Request, call_next):
         length = request.headers.get("content-length", "0")
         if request.url.path == "/v1/voice-lab/profiles":
             limit = VOICE_LAB_BODY
+        elif request.url.path.startswith("/v1/obs/stage/"):
+            limit = obs.CLIP_LIMIT
         elif request.url.path in {f"/v1/tiktok/alerts/{kind}/media/{slot}" for kind in tiktok_alerts.DEFAULT_TEXT for slot in tiktok_alerts.SLOTS}:
             limit = tiktok_alerts.MEDIA_LIMIT
         else:
@@ -408,9 +414,21 @@ def kokoro_wave(payload):
 
 
 @app.post("/v1/speech")
-async def synthesize_http(request: Request, payload: Synthesis, clip: UUID | None = None):
-    if payload.engine != "personal":
+async def synthesize_http(request: Request, payload: Synthesis, clip: UUID | None = None, prefetch: bool = False):
+    global prefetch_engine
+    if prefetch and (clip or payload.sample or payload.engine not in {"personal", "kokoro", "piper"}):
+        raise HTTPException(422, "invalid_voice_or_text")
+    if not prefetch:
+        while prefetch_engine == payload.engine:
+            if await request.is_disconnected():
+                raise HTTPException(499, "voice_lab_cancelled")
+            await asyncio.sleep(.05)
+    if not prefetch and payload.engine != "personal":
         return await run_in_threadpool(synthesize, payload, clip)
+    if prefetch and not prefetch_lock.acquire(blocking=False):
+        raise HTTPException(409, "busy")
+    if prefetch:
+        prefetch_engine = payload.engine
     cancel = threading.Event()
 
     async def watch_disconnect():
@@ -420,14 +438,21 @@ async def synthesize_http(request: Request, payload: Synthesis, clip: UUID | Non
 
     watcher = asyncio.create_task(watch_disconnect())
     try:
+        if prefetch:
+            return await run_in_threadpool(synthesize, payload, clip, cancel, True)
         return await run_in_threadpool(synthesize, payload, clip, cancel)
     finally:
         cancel.set()
         watcher.cancel()
+        if prefetch:
+            prefetch_engine = None
+            prefetch_lock.release()
 
 
-def synthesize(payload: Synthesis, clip: UUID | None = None, cancel=None):
+def synthesize(payload: Synthesis, clip: UUID | None = None, cancel=None, prefetch=False):
     started = perf_counter()
+    if cancel is not None and cancel.is_set():
+        raise HTTPException(499, "voice_lab_cancelled")
     if not payload.text.strip() or (payload.engine == "kokoro" and payload.voice not in VOICES):
         raise HTTPException(422, "invalid_voice_or_text")
     if payload.engine == "azure" and (clip or not payload.sample or payload.text not in SAMPLE_TEXTS):
@@ -457,7 +482,8 @@ def synthesize(payload: Synthesis, clip: UUID | None = None, cancel=None):
             elif payload.engine == "api-local":
                 wav_bytes = voice_apis.synthesize_local(payload.voice, payload.text, payload.speed)
             elif payload.engine == "personal":
-                wav_bytes, timings = voice_lab.synthesize_measured(payload.voice, payload.text, payload.speed, cancel)
+                options = {"prefetch": True} if prefetch else {}
+                wav_bytes, timings = voice_lab.synthesize_measured(payload.voice, payload.text, payload.speed, cancel, **options)
             else:
                 wav_bytes = voice_apis.preview_azure(payload.voice, payload.text, payload.speed)
             if cacheable and len(wav_bytes) <= 1024 * 1024:
@@ -482,6 +508,11 @@ def synthesize(payload: Synthesis, clip: UUID | None = None, cancel=None):
 
 
 if __name__ == "__main__":
-    import uvicorn
+    def busy():
+        return (obs.bridge.studio_status()["attached"] or
+                any(item.state in {"authorizing", "connecting", "connected", "reconnecting"}
+                    for item in (twitch.session, kick_relay.session, tikfinity.session)) or
+                voice_lab.lock.locked() or voice_lab.cuda_install_lock.locked() or
+                job["downloading"] or fast_job["downloading"] or (piper.job or {}).get("downloading", False))
 
-    uvicorn.run(app, host="127.0.0.1", port=4783, access_log=False, limit_concurrency=16)
+    desktop_instance.run(app, busy, voice_lab._stop_worker)

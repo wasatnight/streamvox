@@ -36,6 +36,55 @@ test('prepare and cancel Twitch authorization without leaving the local flow', a
 
 test.describe('OBS browser audio output', () => {
 
+  test('prepares the next OBS message while the first plays and stages it only when its turn starts', async ({ page, context, request }) => {
+    test.setTimeout(100_000);
+    const service = await request.get(endpoint + '/v1/status', { headers }).catch(() => null);
+    test.skip(!service?.ok() || !(await service.json()).installed, 'Install local Kokoro to test prepared OBS playback');
+    const obsStatus = await request.get(endpoint + '/v1/obs/status', { headers });
+    test.skip(!obsStatus.ok() || (await obsStatus.json()).attached, 'An operator already has an OBS source');
+    await page.goto('/#studio/integrations');
+    await page.getByRole('button', { name: /URL de fuente/ }).click();
+    const privateURL = await page.getByRole('textbox', { name: 'URL privada de fuente de navegador' }).inputValue();
+    const source = await context.newPage();
+    try {
+      await source.goto(privateURL);
+      await expect(page.getByText('Fuente conectada')).toBeVisible();
+      await page.getByRole('radio', { name: /^OBS/ }).check();
+      await page.getByRole('link', { name: 'Panel de control' }).click();
+      const first = 'Empieza el directo. Este mensaje es lo bastante largo para comprobar que la fuente mantiene la voz activa mientras se prepara el siguiente mensaje. Vamos a escuchar con calma toda esta frase.';
+      const second = 'Segunda locución lista para OBS.';
+      for (const text of [first, second]) {
+        await page.getByRole('textbox', { name: 'Mensaje de chat' }).fill(text);
+        await page.getByRole('button', { name: 'Enviar mensaje' }).click();
+      }
+      const requests: string[] = [];
+      let staged = 0;
+      page.on('request', event => {
+        const url = new URL(event.url());
+        if (url.pathname === '/v1/speech' && event.method() === 'POST') requests.push(event.postDataJSON().text);
+        if (url.pathname.startsWith('/v1/obs/stage/') && event.method() === 'POST') staged++;
+      });
+      const prepared = page.waitForResponse(response => new URL(response.url()).searchParams.get('prefetch') === 'true' &&
+        response.request().method() === 'POST', { timeout: 70_000 });
+      const upload = page.waitForResponse(response => new URL(response.url()).pathname.startsWith('/v1/obs/stage/') &&
+        response.request().method() === 'POST', { timeout: 85_000 });
+      await page.getByRole('checkbox', { name: 'Reproducción automática' }).check();
+      expect((await prepared).status()).toBe(200);
+      await expect(source.locator('#caption')).toHaveText(first);
+      await expect(source.locator('#on-air')).toBeVisible();
+      expect(staged).toBe(0);
+      expect((await upload).status()).toBe(204);
+      await expect(source.locator('#caption')).toHaveText(second);
+      await expect(source.locator('#on-air')).toBeVisible();
+      expect(requests).toEqual([first, second]);
+      expect(staged).toBe(1);
+      await page.getByRole('link', { name: 'Integraciones' }).click();
+      await expect(page.getByText('Intervalo entre mensajes')).toBeVisible();
+    } finally {
+      await source.close();
+    }
+  });
+
   test('sends Kokoro once, reports the real audio peak and remembers independent levels', async ({ page, context, request }) => {
     test.setTimeout(110_000);
     const response = await request.get(endpoint + '/v1/status', { headers }).catch(() => null);
@@ -87,14 +136,21 @@ test.describe('OBS browser audio output', () => {
     }, { timeout: 4000 }).toBeGreaterThan(0);
     expect(await page.locator('html').getAttribute('data-local-voice')).toBeNull();
     await expect(page.getByRole('meter', { name: 'Pico de señal de voz' })).toBeVisible();
-    await level.press('Home');
+    await page.getByRole('link', { name: 'Integraciones' }).click();
+    await page.getByRole('button', { name: 'Silenciar audio · Salida OBS' }).click();
     await expect.poll(async () => {
       const live = await request.get(endpoint + '/v1/obs/status', { headers });
       return (await live.json()).feedback?.peak ?? null;
     }, { timeout: 3500 }).toBe(0);
+    await expect(page.getByRole('slider', { name: 'Volumen · Salida OBS' })).toHaveValue('-4');
+    await expect(page.getByRole('button', { name: 'Silenciar audio · Audio de escritorio' })).toHaveAttribute('aria-pressed', 'false');
+    await page.getByRole('button', { name: 'Activar sonido · Salida OBS' }).click();
+    await expect.poll(async () => {
+      const live = await request.get(endpoint + '/v1/obs/status', { headers });
+      return (await live.json()).feedback?.peak ?? 0;
+    }, { timeout: 3500 }).toBeGreaterThan(0);
     await page.getByRole('button', { name: 'Silencio de emergencia' }).click();
     await expect(source.locator('#on-air')).toBeHidden();
-    await page.getByRole('link', { name: 'Integraciones' }).click();
     await expect(page.getByText('Inicio confirmado en OBS', { exact: true })).toBeVisible();
     await page.getByRole('radio', { name: /^Escritorio/ }).check();
     await page.reload();
