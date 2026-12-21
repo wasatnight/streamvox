@@ -65,3 +65,53 @@ def test_local_websocket_preserves_cursor_and_deduplicates_after_reconnect(monke
             assert connection.status()["state"] == "idle"
             assert connection.status()["epoch"] != started["epoch"]
     asyncio.run(scenario())
+
+
+def test_follow_without_message_id_is_visible_and_deduplicated_even_when_alert_disabled(tmp_path, monkeypatch):
+    from tiktok_alerts import Alerts, Rule
+    settings = Alerts(tmp_path)
+    monkeypatch.setattr(tikfinity.tiktok_alerts, "alerts", settings, raising=False)
+    session = tikfinity.Session()
+    # The envelope uses TikFinity's "follow" event and a flat user payload.
+    raw = json.dumps({"event": "follow", "data": {"uniqueId": "luna", "nickname": "Luna"}})
+    session.receive(raw, "es")
+    session.receive(raw, "es")
+    assert settings.poll(None) is None
+    rows = session.status(0, session.epoch)["events"]
+    assert len(rows) == 1
+    assert rows[0]["metadata"] == {"event": "follow"}
+    assert rows[0]["user"] == "Luna"
+    assert rows[0]["text"] == "Empezó a seguir al creador"
+    assert session.status(1, session.epoch)["events"] == []
+
+    settings.save("follow", Rule(enabled=True, text="¡Bienvenida, {usuario}!"))
+    another = json.dumps({"event": "follow", "data": {"uniqueId": "mar", "nickname": "Mar"}})
+    session.receive(another, "es")
+    session.receive(another, "es")
+    assert session.status(1, session.epoch)["events"][0]["user"] == "Mar"
+    alert = settings.poll(None)
+    assert alert["text"] == "¡Bienvenida, Mar!"
+    assert settings.poll(alert["id"]) is None
+
+
+def test_only_completed_gifts_are_visible_and_chat_keeps_distinct_ids(tmp_path, monkeypatch):
+    settings = tikfinity.tiktok_alerts.Alerts(tmp_path)
+    monkeypatch.setattr(tikfinity.tiktok_alerts, "alerts", settings, raising=False)
+    session = tikfinity.Session()
+
+    def send_gift(repeat_end, count):
+        session.receive(json.dumps({"event": "gift", "data": {
+            "msgId": "777", "roomId": "123", "uniqueId": "luna", "giftType": 1,
+            "repeatEnd": repeat_end, "repeatCount": count, "giftName": "Rose",
+        }}), "en")
+
+    send_gift(False, 2)
+    assert session.cursor == 0
+    send_gift(True, 3)
+    send_gift(True, 3)
+    session.receive(fixture(), "en")
+    status = session.status(0, session.epoch)
+    assert [item["id"] for item in status["events"]] == ["tiktok:123:gift:777", "tiktok:123:777"]
+    assert status["events"][0]["metadata"] == {"event": "gift", "gift": "Rose", "count": 3}
+    assert status["events"][0]["text"] == "Sent Rose ×3"
+    assert settings.poll(None) is None

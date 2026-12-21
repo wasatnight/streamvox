@@ -8,14 +8,25 @@
 
 Los archivos se descargan desde [kokoro-onnx model-files-v1.1](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.1), con la [licencia Apache-2.0 del modelo original](https://huggingface.co/hexgrad/Kokoro-82M). Consulta el [catálogo de voces de hexgrad](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) para idiomas, acentos documentados y procedencia. El uso comercial de los pesos se rige por la licencia aplicable. Los modelos se almacenan por separado en .runtime/data y pueden quitarse desde la aplicación.
 
-StreamVox muestra las 54 voces del banco Kokoro v1.0. Usa FP32 cuando el archivo supera la verificación y vuelve a INT8 si FP32 no está instalado. Ambos se ejecutan en CPU. Kokoro usa eSpeak para la pronunciación, que puede variar según el idioma.
+StreamVox muestra las 54 voces del banco Kokoro v1.0. Usa FP32 cuando el archivo supera la verificación y vuelve a INT8 si FP32 no está instalado. Ambos se ejecutan en CPU. Kokoro usa eSpeak para la pronunciación, que puede variar según el idioma. [Índice de voces, idiomas y licencia del banco](licenses/kokoro-voices.csv)
 
 ## Piper y Web Speech
 
-La biblioteca indexa los 190 paquetes del [catálogo oficial de Piper](https://huggingface.co/rhasspy/piper-voices/tree/9642c3d66c983be64ac78d7c95eaa30aee17f638), con 63 variantes regionales. StreamVox descarga y verifica cada paquete cuando se pulsa **Instalar voz**. Algunos paquetes contienen varios locutores que se seleccionan en **Detalles de la voz**. El enlace de cada paquete lleva a su ficha de licencia. [El motor Piper](https://github.com/OHF-Voice/piper1-gpl) se instala por separado y se distribuye bajo GPL-3.0.
+La biblioteca indexa 190 paquetes con 63 variantes regionales. StreamVox descarga y verifica cada paquete cuando se pulsa **Instalar voz**. Algunos paquetes contienen varios locutores que se seleccionan en **Detalles de la voz**. El índice cita la ficha oficial fijada para cada paquete y distingue declaraciones de pesos y datos cuando la ficha lo permite. El motor Piper se instala desde su distribuidor con GPL-3.0-or-later. [Índice de fichas y licencias](licenses/piper-voices.csv) · [Catálogo fijado](https://huggingface.co/rhasspy/piper-voices/tree/9642c3d66c983be64ac78d7c95eaa30aee17f638) · [Motor Piper](https://github.com/OHF-Voice/piper1-gpl)
 
 Web Speech muestra las voces de cualquier idioma que el navegador declara locales. Las licencias y condiciones comerciales dependen del proveedor del sistema.
 
 ## APIs de voz
 
 La [guía de instalación](INSTALL.md#apis-de-voz) cubre la API local compatible con `/v1/audio/speech` y Azure Speech. Azure solo recibe una frase de ejemplo al pulsar **Escuchar en Azure**. Se aplican las cuotas, cargos y condiciones del recurso.
+
+## Personajes y Voice Lab
+
+| Personaje | Español | Inglés | Procedencia |
+| --- | --- | --- | --- |
+| Duende bromista | `em_alex` | `am_puck` | Kokoro-82M, Apache-2.0 para los pesos del banco. |
+| Presentadora animada | `ef_dora` | `af_bella` | Kokoro-82M, Apache-2.0 para los pesos del banco. |
+| Narrador de terror | `em_santa` | `am_michael` | Kokoro-82M, Apache-2.0 para los pesos del banco. |
+| Robot, susurro y monstruo | `es-419` | `en-us` | Variantes `klatt`, `whisper` y `Demonic` del ejecutable externo eSpeak NG y sus datos bajo GPL. |
+
+Los seis presets de Kokoro reutilizan pesos existentes. Los efectos propios no son pesos nuevos. Voice Lab utiliza Qwen3-TTS 0.6B Base bajo Apache-2.0 y referencias que graba la persona. Las condiciones de uso de una voz personal dependen también del consentimiento. [Modelo Qwen3-TTS 0.6B Base](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base) · [Auditoría de distribución](BETA7-REDISTRIBUTION.md)

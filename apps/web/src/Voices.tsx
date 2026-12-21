@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AudioLines, Download, ExternalLink, Headphones, Heart, Mic, Play, Search, Shuffle, Square, Trash2 } from 'lucide-react';
+import { AudioLines, Download, ExternalLink, Headphones, Heart, Mic, Play, Search, Shuffle, Smile, Square, Trash2 } from 'lucide-react';
 import { model } from '../../../packages/core/engines';
 import { canUseInChat, engineName, voiceCatalog } from '../../../packages/core/voice-catalog';
 import type { Voice } from '../../../packages/types';
@@ -27,14 +27,17 @@ export function Library() {
   const [visible, setVisible] = useState(pageSize);
   const languages = [...new Set(voices.map(voice => voice.language))].sort((a, b) =>
     displayLanguage(a, s.language).localeCompare(displayLanguage(b, s.language), s.language));
-  const filtered = voices.filter(voice => (!language || voice.language === language) && (!engine || voice.engine === engine) &&
+  const filtered = voices.filter(voice => (!language || voice.language === language) && (!engine || (engine === 'character' ? voice.character : voice.engine === engine)) &&
     (!favorite || s.favorites.includes(keyFor(voice))) &&
-    [voice.name, voice.locale, engineName[voice.engine], displayLanguage(voice.language, s.language)].join(' ').toLowerCase().includes(term.trim().toLowerCase()))
+    [voice.name, voice.locale, voice.provider, engineName[voice.engine], displayLanguage(voice.language, s.language)].join(' ').toLowerCase().includes(term.trim().toLowerCase()))
     .sort((a, b) => Number(b.language === s.language) - Number(a.language === s.language) || Number(b.installed) - Number(a.installed));
+  function showEngine(id: string) { setEngine(id); setLanguage(''); setFavorite(false); setTerm(''); setVisible(pageSize); }
   return <>
     <PageTitle title={t('Biblioteca de voces', 'Voice library')} description={t('Escuchar reproduce una muestra. Usar voz cambia la voz del chat para el idioma indicado.', 'Listen plays a sample. Use voice changes the chat voice for the listed language.')} />
     <div className="library-voice-actions">
       <a className="button primary" href="#studio/voice-lab"><Mic size={18} />{t('Graba tu propia voz', 'Record your own voice')}</a>
+      <button type="button" className="button secondary" aria-pressed={engine === 'character'}
+        onClick={() => showEngine(engine === 'character' ? '' : 'character')}><Smile size={18} />{t('Voces de personaje', 'Character voices')}</button>
       <button type="button" className="button secondary" aria-pressed={s.voiceMode === 'shuffle'}
         onClick={() => s.prefs({ voiceMode: s.voiceMode === 'shuffle' ? 'fixed' : 'shuffle' })}>
         <Shuffle size={18} />{t('Voces aleatorias', 'Shuffle voices')}
@@ -44,7 +47,7 @@ export function Library() {
         : t('El chat usa la voz seleccionada para cada idioma.', 'Chat uses the selected voice for each language.')}</span>
     </div>
     <ModelPanel />
-    <VoiceApisPanel showAzure={() => { setEngine('azure'); setLanguage(''); setFavorite(false); setTerm(''); setVisible(pageSize); }} />
+    <VoiceApisPanel showAzure={() => showEngine('azure')} showCharacters={() => showEngine('character')} />
     <div className="filters">
       <label className="search"><Search size={18} /><input value={term} onChange={event => { setTerm(event.target.value); setVisible(pageSize); }} placeholder={t('Buscar una voz', 'Find a voice')} aria-label={t('Buscar una voz', 'Find a voice')} /></label>
       <select value={language} onChange={event => { setLanguage(event.target.value); setVisible(pageSize); }} aria-label={t('Filtrar idioma', 'Filter by language')}>
@@ -53,7 +56,7 @@ export function Library() {
       </select>
       <select value={engine} onChange={event => { setEngine(event.target.value); setVisible(pageSize); }} aria-label={t('Filtrar motor', 'Filter by engine')}>
         <option value="">{t('Todos los motores', 'All engines')}</option>
-        {Object.entries(engineName).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        {Object.entries(engineName).map(([id, label]) => <option key={id} value={id}>{id === 'character' ? t('Personajes', 'Characters') : label}</option>)}
       </select>
       <button className="button secondary" aria-pressed={favorite} onClick={() => { setFavorite(!favorite); setVisible(pageSize); }}><Heart size={16} />{t('Favoritas', 'Favorites')}</button>
     </div>
@@ -107,8 +110,8 @@ function VoiceRow({ voice }: { voice: Voice }) {
   const action = sampling ? t('Detener muestra', 'Stop sample') : cloud ? t('Escuchar en Azure', 'Listen via Azure') : t('Escuchar', 'Listen');
   return <article className="voice-row">
     <span className="track-icon"><AudioLines size={22} /></span>
-    <div className="voice-details"><h3>{voice.name}</h3><p>{voice.locale} · {engineName[voice.engine]}{variant && ' · ' + variant} · {voice.installed ? t('Disponible', 'Available') :
-      isPiper ? fileSize(voice.bytes ?? 0) : t('Requiere modelo', 'Model required')}</p>
+    <div className="voice-details"><h3>{voice.name}</h3><p>{voice.locale} · {voice.provider ?? engineName[voice.engine]}{variant && ' · ' + variant} · {voice.installed ? (voice.previewOnly ? t('Solo muestras', 'Previews only') : t('Disponible', 'Available')) :
+      isPiper ? fileSize(voice.bytes ?? 0) : voice.provider === 'eSpeak NG' ? t('Requiere eSpeak NG', 'Requires eSpeak NG') : t('Requiere modelo', 'Model required')}</p>
       <details><summary>{t('Detalles de la voz', 'Voice details')}</summary>
         <p>{voice.license ?? t('Licencia según proveedor', 'Provider license')} · {voice.commercial === 'per-license' ? t('Uso comercial según la licencia', 'Commercial use subject to license') : t('Uso comercial sin verificar', 'Commercial use unverified')}</p>
         {voice.origin.startsWith('https://') && <a className="text-link" href={voice.origin} target="_blank" rel="noreferrer">{t('Origen y licencia', 'Source and license')}<ExternalLink size={13} /></a>}

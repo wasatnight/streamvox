@@ -61,6 +61,8 @@ const issues: Record<string, [string, string]> = {
   voice_api_credentials: ['Comprueba la clave configurada y el acceso al proveedor de voz.', 'Check the configured key and access to the voice provider.'],
   voice_api_limit: ['Quita una voz de API local antes de agregar otra.', 'Remove a local API voice before adding another.'],
   voice_api_quota: ['El proveedor indicó que se alcanzó un límite de uso.', 'The provider reported a usage limit.'],
+  character_language: ['Las voces de personaje por API aceptan español e inglés.', 'Character API voices support Spanish and English.'],
+  espeak_missing: ['Instala eSpeak NG o configura su ejecutable en el servicio local.', 'Install eSpeak NG or configure its executable in the local service.'],
   azure_samples_only: ['Azure solo reproduce muestras manuales en la salida Escritorio.', 'Azure only plays manual samples through Desktop output.'],
   obs_unavailable: ['Conecta la fuente de navegador en OBS o selecciona Escritorio.', 'Connect the OBS Browser Source or switch to Desktop.'],
   obs_kokoro: ['La salida hacia OBS necesita una voz de un motor local compatible.', 'OBS output requires an installed compatible local voice.'],

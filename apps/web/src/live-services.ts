@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import { twitch } from '../../../packages/connectors/twitch';
 import { kick } from '../../../packages/connectors/kick';
-import { tiktok } from '../../../packages/connectors/tiktok';
-import type { ChatMessage } from '../../../packages/types';
+import { isTikTokActivity, tiktok } from '../../../packages/connectors/tiktok';
+import type { TikTokFeedEvent } from '../../../packages/connectors/tiktok';
 import { obs } from '../../../packages/core/obs';
 import { useStudio } from './store';
 
@@ -41,7 +41,7 @@ function useTwitchAndObs(enabled: boolean) {
   }, [enabled]);
 }
 
-function useChatFeed<T extends { epoch: string; cursor: number; events: ChatMessage[]; state: string }>(
+function useChatFeed<T extends { epoch: string; cursor: number; events: TikTokFeedEvent[]; state: string }>(
   enabled: boolean, platform: 'kick' | 'tiktok', status: (cursor?: Cursor) => Promise<T>,
 ) {
   useEffect(() => {
@@ -57,7 +57,10 @@ function useChatFeed<T extends { epoch: string; cursor: number; events: ChatMess
         const { epoch, cursor: after, events, ...connection } = result;
         cursor = { after, epoch };
         if (JSON.stringify(current[platform]) !== JSON.stringify(connection)) useStudio.setState({ [platform]: connection });
-        for (const event of events) current.receive(event);
+        for (const event of events) {
+          if (isTikTokActivity(event)) current.receiveTikTokActivity(event);
+          else current.receive(event);
+        }
       } else if (current[platform]) useStudio.setState({ [platform]: null });
       timer = setTimeout(poll, result?.state === 'connected' ? 480 : 1600);
     };

@@ -1,5 +1,7 @@
 # Auditoría técnica de StreamVox
 
+[Mediciones de beta.7 para beta.8](BETA7-BASELINE.md).
+
 Se revisó `main` en el commit `5f4e66c` y se preparó una compilación local de Windows de la beta.4. El trabajo usa los runtimes y modelos existentes. Los perfiles de voz de las pruebas de rendimiento se crean en una carpeta temporal y el script imprime únicamente duraciones y métricas.
 
 Los conectores y el simulador entregan mensajes al estudio, donde se moderan y entran en una cola con límite y caducidad. El reproductor selecciona la voz y solicita la síntesis al motor. Para los motores locales, el servicio lee el modelo y entrega WAV por loopback. En escritorio se decodifica en Web Audio. En OBS lo recibe la fuente de navegador, que confirma el estado.

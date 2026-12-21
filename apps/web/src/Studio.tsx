@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, FormEvent } from 'react';
 import {
-  Activity, ArrowDownLeft, ArrowLeft, AudioLines, ChevronRight, Headphones, LayoutDashboard, ListMusic, Maximize2,
-  MessageSquare, Mic, Minimize2, Radio, Send, Settings2, ShieldCheck, Square, Trash2, X,
+  Activity, ArrowDownLeft, ArrowLeft, AudioLines, ChevronRight, Gift, Headphones, LayoutDashboard, ListMusic, Maximize2,
+  MessageSquare, Mic, Minimize2, Radio, Send, Settings2, ShieldCheck, Square, Trash2, UserPlus, X,
 } from 'lucide-react';
 import { Brand, LiquidArt } from '../../../packages/ui/Brand';
 import { platforms, roles } from '../../../packages/core/moderation';
 import { chatAuthorColor } from '../../../packages/core/chat-author';
 import { simulate } from '../../../packages/connectors';
+import { isTikTokActivity } from '../../../packages/connectors/tiktok';
+import type { TikTokActivity } from '../../../packages/connectors/tiktok';
 import type { Platform, Role } from '../../../packages/types';
 import { canUseInChat } from '../../../packages/core/voice-catalog';
 import { displayLanguage, platformName, reasonText, useCopy } from './i18n';
@@ -105,10 +107,39 @@ function Dashboard() {
   </>;
 }
 
+function ChatActivity({ message }: { message: TikTokActivity }) {
+  const t = useCopy();
+  const isGift = message.metadata.event === 'gift';
+  const Icon = isGift ? Gift : UserPlus;
+  const gift = isGift ? message.metadata.gift : undefined;
+  const quantity = gift && (message.metadata.count ?? 1) > 1 ? message.metadata.count : undefined;
+  return <li className={`chat-event chat-event--${message.metadata.event}`}>
+    <span className="chat-event-icon" aria-hidden="true"><Icon size={21} /></span>
+    <div className="chat-event-content">
+      <div className="chat-event-meta">
+        <span className="chat-event-kind">{isGift ? t('Regalo recibido', 'Gift received') : t('Nuevo seguidor', 'New follower')}</span>
+        <span className="chat-event-platform"><PlatformMark platform="tiktok" />TikTok LIVE</span>
+      </div>
+      <strong className="chat-event-user">{message.user}</strong>
+      <p className="chat-event-detail">{gift ? <>{t('Envió', 'Sent')} <b>{gift}</b></> : message.text}</p>
+    </div>
+    {quantity && <span className="chat-event-count">×{quantity}</span>}
+  </li>;
+}
+
 function Chat() {
   const t = useCopy();
   const s = useStudio();
-  const { chat, receive, simulate: cycle, simulating, language } = s;
+  const { chat, receive, simulate: cycle, simulating, language, clearTestChat } = s;
+  const feedRef = useRef<HTMLDivElement>(null);
+  const atLatest = useRef(true);
+  useLayoutEffect(() => {
+    const feed = feedRef.current;
+    if (feed && (atLatest.current || feed.scrollHeight <= feed.clientHeight + 4)) {
+      feed.scrollTop = feed.scrollHeight;
+      atLatest.current = true;
+    }
+  }, [chat]);
   const [form, update] = useState({ text: '', user: '', platform: 'twitch' as Platform, language: '', role: 'viewer' as Role, priority: false });
   const roleNames = { viewer: t('Espectador', 'Viewer'), subscriber: t('Suscriptor', 'Subscriber'), mod: t('Moderador', 'Moderator') };
   const send = (event: FormEvent) => {
@@ -126,18 +157,28 @@ function Chat() {
         </button>
         {!simulating && <button type="button" className="button secondary small-button" onClick={() => cycle('crowd')}
           title={t('Simular a 64 espectadores', 'Simulate 64 viewers')}>{t('Chat concurrido', 'Busy chat')}</button>}
+        <button type="button" className="button secondary small-button" onClick={clearTestChat}
+          title={t('Detener el simulador y borrar solo las pruebas', 'Stop the simulator and clear test messages only')}
+          disabled={!simulating && !s.track?.testChat && !s.previous?.testChat &&
+            !chat.some(item => item.message.source === 'simulator') && !s.queue.some(item => item.message.source === 'simulator')}>
+          <Trash2 size={14} />{t('Limpiar pruebas', 'Clear tests')}
+        </button>
       </div></header>
-    <div className="chat-feed" role="log" aria-label={t('Mensajes del estudio', 'Studio messages')} tabIndex={chat.length ? 0 : undefined}>
+    <div ref={feedRef} onScroll={({ currentTarget: feed }) => {
+      atLatest.current = feed.scrollHeight - feed.clientHeight - feed.scrollTop <= 4;
+    }}
+      className="chat-feed" role="log" aria-label={t('Mensajes del estudio', 'Studio messages')} tabIndex={chat.length ? 0 : undefined}>
       {!chat.length ? <div className="empty"><MessageSquare size={28} /><strong>{t('Esperando el primer mensaje', 'Waiting for the first message')}</strong><p>{t('Escribe abajo para probar tu regla de voz.', 'Type below to try your voice rules.')}</p></div> :
-        <ul className="feed-list">{[...chat].reverse().map(({ message, authorColor, reason, speech }) => <li key={message.id} className={reason ? 'blocked' : ''}
-          style={{ '--chat-author': authorColor } as CSSProperties}>
+        <ul className="feed-list">{chat.map(({ message, authorColor, reason, speech }) => isTikTokActivity(message)
+          ? <ChatActivity key={message.id} message={message} />
+          : <li key={message.id} className={reason ? 'blocked' : ''} style={{ '--chat-author': authorColor } as CSSProperties}>
           <span className="avatar" aria-hidden="true">{Array.from(message.user).slice(0, 2).join('').toUpperCase()}</span>
           <div className="utterance"><div className="message-meta">
             <span className="chat-author"><PlatformMark platform={message.platform} /><strong>{message.user}</strong></span>
             <small>{message.source === 'simulator' ? t('Simulador', 'Simulator') + ' · ' : ''}{platformName[message.platform]} · {message.language.toUpperCase()}</small>
           </div>
             <p className="chat-message">{message.text}</p>{reason ? <span className="decision"><ShieldCheck size={13} />{reasonText(reason, t)}</span> :
-              speech !== message.text && <span className="decision"><AudioLines size={13} />{speech}</span>}</div>
+              speech && speech !== message.text && <span className="decision"><AudioLines size={13} />{speech}</span>}</div>
         </li>)}</ul>}
     </div>
     <form className="chat-form" onSubmit={send}>

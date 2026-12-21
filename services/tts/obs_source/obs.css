@@ -10,7 +10,54 @@ strong { font-size: 1.15em; }
 p { margin: .3rem 0 .15rem; overflow-wrap: anywhere; white-space: pre-wrap; }
 canvas { display: block; width: 100%; height: 1.45rem; }
 button { font: inherit; padding: .55em .9em; border-radius: 999px; border: 1px solid #f09bd9; background: #f09bd9; color: #260f30; }
-#live-alert { position: absolute; inset: 1rem 1rem auto auto; max-width: min(29rem, calc(100% - 2rem)); padding: .65rem; border: 1px solid #9e6cb8; border-radius: 16px; background: #1d1028f2; }
-#live-alert p { margin: .2rem .35rem; font-weight: 700; }
-#alert-video { width: 100%; max-height: 45vh; object-fit: contain; border-radius: 10px; }
-@media (max-width: 740px) { #live-alert { position: relative; inset: auto; margin: .6rem 0 0 auto; } }
+/* Keep transparent videos and text free of the chat overlay frame. */
+#live-alert {
+  position: absolute;
+  inset: clamp(10px, 6vh, 64px) clamp(10px, 5vw, 80px) auto auto;
+  width: min(88vw, 64rem);
+  max-width: calc(100% - 20px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: center;
+}
+#alert-video:not([hidden]) {
+  display: block;
+  width: min(92%, 54rem);
+  max-height: 50vh;
+  margin-inline: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 9px #0008);
+}
+#alert-text {
+  margin: 0.18em 0 0;
+  color: #fff;
+  font-size: clamp(18px, 4.2vw, 64px);
+  font-weight: 800;
+  line-height: 1.15;
+  text-shadow: 0 2px 3px #000, 0 0 10px #000, 0 3px 16px #000;
+  overflow-wrap: anywhere;
+}
+#alert-text:empty { display: none; }
+
+/* Portrait alert: leave room at the top and on the right for LIVE UI. */
+#live-alert[data-layout="vertical"] {
+  inset: 15vh auto auto 46%;
+  transform: translateX(-50%);
+  width: min(78vw, 52rem);
+  max-width: none;
+}
+#live-alert[data-layout="vertical"] #alert-video:not([hidden]) {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: min(32vw, 22vh);
+}
+#live-alert[data-layout="vertical"] #alert-text {
+  margin-top: .14em;
+  font-size: clamp(20px, 6vw, 64px);
+  line-height: 1.1;
+  text-wrap: balance;
+}
+#live-alert[data-layout="vertical"] #alert-video[hidden] + #alert-text { margin-top: 0; }

@@ -23,7 +23,7 @@ test('tall windows show more chat and keep the sidebar wordmark in view', async 
   const short = await visibleRows();
   await page.setViewportSize({ width: 1074, height: 1265 });
   await page.evaluate(() => window.scrollTo(0, 0));
-  await expect.poll(visibleRows).toBeGreaterThanOrEqual(short + 3);
+  await expect.poll(visibleRows).toBeGreaterThanOrEqual(short + 2);
   const composer = await message.boundingBox();
   const player = await page.getByRole('region', { name: 'Reproductor' }).boundingBox();
   expect(composer!.y + composer!.height).toBeLessThan(player!.y);

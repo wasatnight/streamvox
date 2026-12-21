@@ -193,9 +193,11 @@ export function ObsPanel() {
   const { obs: connection, output, prefs, state } = s;
   const hasVoice = currentVoices(s).some(voice => voice.installed && supportsObs(voice));
   const [link, setLink] = useState('');
-  const [audioOnly, setAudioOnly] = useState(false);
+  const [sourceFormat, setSourceFormat] = useState<'horizontal' | 'vertical' | 'audio'>('horizontal');
   const [message, setMessage] = useState('');
-  const sourceURL = link && (audioOnly ? link.replace('/obs#', '/obs?mode=audio#') : link);
+  const sourceURL = sourceFormat === 'vertical' ? link.replace('/obs#', '/obs?layout=vertical#')
+    : sourceFormat === 'audio' ? link.replace('/obs#', '/obs?mode=audio#')
+    : link;
 
   async function createLink(rotate = false) {
     setMessage('');
@@ -225,6 +227,21 @@ export function ObsPanel() {
             {t('Renovar URL', 'Rotate URL')}</button>}
         </div>
         {sourceURL && <>
+          <label>{t('Formato de la fuente', 'Source format')}
+            <select value={sourceFormat} onChange={event => {
+              const format = event.target.value;
+              setSourceFormat(format === 'vertical' || format === 'audio' ? format : 'horizontal');
+              setMessage('');
+            }}>
+              <option value="horizontal">{t('Horizontal (16:9)', 'Landscape (16:9)')}</option>
+              <option value="vertical">{t('Vertical para TikTok (9:16)', 'Portrait for TikTok (9:16)')}</option>
+              <option value="audio">{t('Solo audio', 'Audio only')}</option>
+            </select>
+          </label>
+          {sourceFormat === 'vertical' && <p className="hint">{t(
+            'Copia esta URL en tu fuente de navegador y pon Ancho 1080 y Alto 1920 en OBS. No cambia el lienzo ni renueva la URL.',
+            'Copy this URL into your browser source and set Width to 1080 and Height to 1920 in OBS. This does not change the canvas or rotate the URL.',
+          )}</p>}
           <label>{t('URL privada de fuente de navegador', 'Private browser source URL')}
             <span className="copy-field"><input readOnly value={sourceURL} onFocus={event => event.target.select()} />
               <button className="icon" type="button" title={t('Copiar URL', 'Copy URL')} aria-label={t('Copiar URL', 'Copy URL')} onClick={async () => {
@@ -232,8 +249,6 @@ export function ObsPanel() {
                 catch { setMessage(t('Selecciona el campo y copia la URL.', 'Select the field and copy the URL.')); }
               }}><ClipboardCopy size={19} /></button></span>
           </label>
-          <label className="checkbox"><input type="checkbox" checked={audioOnly} onChange={event => setAudioOnly(event.target.checked)} />
-            {t('URL para modo solo audio', 'URL for audio-only mode')}</label>
         </>}
         <p className="hint"><AudioLines size={15} /> {t('En OBS, agrega una Fuente de navegador con la URL. Para usar su mezclador, activa «Controlar audio mediante OBS». Para cambiar la ruta, detén la locución actual.', 'In OBS, add a Browser Source with this URL. Enable “Control audio via OBS” to use its mixer. Stop the current utterance to change routes.')}</p>
         {message && <p role="status">{message}</p>}

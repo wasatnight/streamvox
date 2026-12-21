@@ -47,15 +47,17 @@ def parse(frame):
         return None
     user = data.get("user") or {}
     common = data.get("common") or {}
-    if not isinstance(user, dict) or not isinstance(common, dict):
-        return None
-    login = identifier(data.get("uniqueId") or user.get("uniqueId"))
+    user = user if isinstance(user, dict) else {}
+    common = common if isinstance(common, dict) else {}
+    login = identifier(data.get("uniqueId")) or identifier(user.get("uniqueId"))
     if not login:
         return None
     name = data.get("nickname") or user.get("nickname")
     sender = name.strip()[:80] if isinstance(name, str) and name.strip() else login
     room = identifier(data.get("roomId") or common.get("roomId")) or "tikfinity"
-    message_id = identifier(data.get("msgId") or common.get("msgId")) or secrets.token_hex(12)
+    message_id = identifier(data.get("msgId")) or identifier(common.get("msgId"))
+    if not message_id and kind != "follow":
+        message_id = secrets.token_hex(12)
     now = int(time.time() * 1000)
     timestamp = data.get("createTime") or common.get("createTime")
     sent = int(str(timestamp)) if str(timestamp).isdigit() and len(str(timestamp)) <= 13 else now
@@ -100,6 +102,21 @@ def gift_details(data):
     return (title.strip()[:80] if isinstance(title, str) else "", min(count, 99999) if type(count) is int and count > 0 else 1)
 
 
+def activity(event, language, title, count):
+    kind, _, _, login, sender, room, message_id, sent = event
+    metadata = {"event": kind}
+    spanish = language == "es"
+    if kind == "follow":
+        text = "Empezó a seguir al creador" if spanish else "Started following the creator"
+    else:
+        metadata.update(gift=title, count=count)
+        text = f"Envió {title} ×{count}" if spanish else f"Sent {title} ×{count}"
+    return {"id": f"tiktok:{room}:{kind}:{message_id or secrets.token_hex(12)}",
+            "source": "tiktok", "platform": "tiktok", "channel": room, "user": sender,
+            "login": login, "roles": ["viewer"], "text": text, "date": sent, "language": language,
+            "metadata": metadata}
+
+
 class Session:
     def __init__(self):
         self.lock = asyncio.Lock()
@@ -121,23 +138,31 @@ class Session:
         event = parse(raw)
         if not event:
             return
-        kind, data, _, _, sender, room, message_id, _ = event
+        kind, data, _, login, sender, room, message_id, _ = event
         message = chat(event, language)
         gift = gift_details(data) if kind == "gift" else ("", 1)
         if (kind == "chat" and message is None) or gift is None:
             return
-        key = (kind, room, message_id)
+        key = (kind, room, "id", message_id) if message_id else (kind, room, "login", login.lower())
+        now = time.monotonic()
         if key in self.seen:
-            return
-        self.seen[key] = None
+            expires = self.seen[key]
+            if expires is None or expires > now:
+                return
+            del self.seen[key]
+        # Follow frames can lack a message ID. Suppress short replays from the
+        # same account/room, but don't discard a refollow for the whole session.
+        self.seen[key] = None if message_id else now + 30
         if len(self.seen) > 2000:
             del self.seen[next(iter(self.seen))]
-        if message:
-            self.cursor += 1
-            self.events.append((self.cursor, message))
-        else:
+        if message is None:
             title, count = gift
-            tiktok_alerts.alerts.enqueue(kind, sender, language, title or ("un regalo" if language == "es" else "a gift"), count)
+            title = title or ("un regalo" if language == "es" else "a gift")
+            message = activity(event, language, title, count)
+        self.cursor += 1
+        self.events.append((self.cursor, message))
+        if kind != "chat":
+            tiktok_alerts.alerts.enqueue(kind, sender, language, title, count)
 
     async def run(self, language):
         delay = 1

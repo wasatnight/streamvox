@@ -1,9 +1,9 @@
 {
   "name":"streamvox-by-voxtexto",
-  "version":"0.1.0",
+  "version":"0.2.0-beta.7",
   "private":true,
   "type":"module",
-  "license":"Apache-2.0",
+  "license":"GPL-3.0-only",
   "engines":{"node":">=22.12"},
   "scripts":{
     "dev":"vite",

@@ -55,13 +55,22 @@ def shutdown(request: Request):
 def run(app, busy, cleanup):
     import uvicorn
 
-    local_app_data = os.environ.get("LOCALAPPDATA") if os.name == "nt" else None
-    if not local_app_data:
+    state_directory = None
+    if os.name == "nt":
+        if os.environ.get("STREAMVOX_DESKTOP_SESSION"):
+            state_directory = os.environ.get("STREAMVOX_DESKTOP_STATE")
+        local_app_data = os.environ.get("LOCALAPPDATA")
+        if not state_directory and local_app_data:
+            state_directory = Path(local_app_data) / "StreamVox"
+    if not state_directory:
         uvicorn.run(app, host="127.0.0.1", port=4783, access_log=False, limit_concurrency=16)
         return
     global instance
-    owner_file = Path(local_app_data) / "StreamVox" / "service-instance"
-    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=4783, access_log=False, limit_concurrency=16))
+    owner_file = Path(state_directory) / "service-instance"
+    server = uvicorn.Server(uvicorn.Config(
+        app, host="127.0.0.1", port=4783, access_log=False, limit_concurrency=16,
+        timeout_graceful_shutdown=2,
+    ))
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         listener.bind(("127.0.0.1", 4783))

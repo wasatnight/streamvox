@@ -14,11 +14,11 @@ import { canUseInChat, supportsObs, voiceCatalog } from '../../../packages/core/
 import type { ObsStatus } from '../../../packages/core/obs';
 import type { TwitchConnection } from '../../../packages/connectors/twitch';
 import type { KickConnection } from '../../../packages/connectors/kick';
-import type { TikTokConnection } from '../../../packages/connectors/tiktok';
+import type { TikTokActivity, TikTokConnection } from '../../../packages/connectors/tiktok';
 import { audioMeter } from '../../../packages/core/engines';
 import type { ChatMessage, EngineId, Language, OutputRoute, Platform, Playback, PreparedSpeech, Voice } from '../../../packages/types';
 
-type HistoryItem = { message: ChatMessage; authorColor: string; reason?: Reason; speech?: string };
+type HistoryItem = { message: ChatMessage | TikTokActivity; authorColor: string; reason?: Reason; speech?: string };
 type Profile = {
   name: string; rules: Rules; voiceIds: Record<string, string>; routes: VoiceRoute[]; speed: number; volume: number;
   obsVolume?: number; desktopMuted?: boolean; obsMuted?: boolean; voiceMode?: VoiceMode; readUserName?: boolean;
@@ -32,7 +32,7 @@ type Preferences = {
   kickLanguage: string;
   tiktokLanguage: string; tiktokExperimental: boolean;
 };
-type Track = { text: string; title: string; language: string; voice?: Voice; source?: string; sample?: boolean; platform?: Platform; authorColor?: string };
+type Track = { testChat?: boolean; text: string; title: string; language: string; voice?: Voice; source?: string; sample?: boolean; platform?: Platform; authorColor?: string };
 type Status = 'idle' | 'loading' | 'playing' | 'paused';
 type Store = Preferences & {
   chat: HistoryItem[]; queue: QueueItem[]; auto: boolean; simulating: boolean; muted: boolean;
@@ -44,12 +44,14 @@ type Store = Preferences & {
   tiktok: Omit<TikTokConnection, 'events' | 'epoch' | 'cursor'> | null;
   obs: Pick<ObsStatus, 'enabled' | 'attached'> | null;
   prefs: (partial: Partial<Preferences>) => void; receive: (message: ChatMessage) => void;
+  receiveTikTokActivity: (message: TikTokActivity) => void; clearTestChat: () => void;
   remove: (id: string) => void; clear: () => void; expire: () => void; setAuto: (active: boolean) => void;
   simulate: (mode?: SimulatorMode) => void; setMuted: () => void; play: () => void; skip: () => void; repeat: () => void;
   preview: (track: Track) => void; refreshBrowser: () => void; setModel: (status: ModelStatus | null) => void;
   saveProfile: (name: string) => void; loadProfile: (name: string) => void; deleteProfile: (name: string) => void;
 };
 const moderator = new Moderator();
+let testModerator = new Moderator();
 const simulator = new Simulator();
 const rotation = new VoiceRotation();
 const authorColors = new ChatAuthorColors();
@@ -84,7 +86,7 @@ function queueSelection(state: Store, item: QueueItem, previous?: QueueSelection
 function queueTrack(item: QueueItem, state: Store, voice?: Voice): Track {
   const { user, language, platform, source } = item.message;
   const sources = { twitch: 'Twitch', kick: 'Kick', tiktok: 'TikTok LIVE', simulator: state.language === 'es' ? 'Simulador' : 'Simulator' };
-  return { text: item.text, title: user, language, platform, voice, source: sources[source],
+  return { text: item.text, title: user, language, platform, voice, source: sources[source], testChat: source === 'simulator',
     authorColor: item.authorColor ?? chatAuthorColor(item.message) };
 }
 
@@ -274,7 +276,7 @@ export const useStudio = create<Store>()(persist((set, get, api) => {
       const state = get();
       const authorColor = authorColors.assign(message);
       const received = performance.now();
-      const decision = moderator.apply(message, state.rules);
+      const decision = (message.source === 'simulator' ? testModerator : moderator).apply(message, state.rules);
       const queuedAt = performance.now();
       const clean = fresh(state.queue, state.expiry);
       const queue = decision.ok ? enqueue(clean, {
@@ -283,6 +285,26 @@ export const useStudio = create<Store>()(persist((set, get, api) => {
       const reason = !decision.ok ? decision.reason : queue ? undefined : 'queueFull';
       set({ queue: queue ?? clean, chat: [...state.chat, { message, authorColor, reason, speech: decision.ok ? decision.text : undefined }].slice(-100) });
       if (state.auto) next();
+    },
+    receiveTikTokActivity(message) {
+      set(state => state.chat.some(item => item.message.id === message.id) ? state : {
+        chat: [...state.chat, { message, authorColor: authorColors.assign(message) }].slice(-100),
+      });
+    },
+    clearTestChat() {
+      simulator.stop();
+      testModerator = new Moderator();
+      const { track, previous } = get();
+      set(state => ({
+        simulating: false,
+        chat: state.chat.filter(item => item.message.source !== 'simulator'),
+        queue: state.queue.filter(item => item.message.source !== 'simulator'),
+        previous: previous?.testChat ? null : previous,
+      }));
+      if (track?.testChat) {
+        stop();
+        if (get().auto) next();
+      }
     },
     remove: id => set(({ queue }) => ({ queue: queue.filter(item => item.message.id !== id) })),
     clear: () => set({ queue: [] }),

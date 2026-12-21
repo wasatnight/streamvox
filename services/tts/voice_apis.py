@@ -4,6 +4,8 @@ import json
 import os
 import re
 import threading
+from time import perf_counter
+from typing import Literal
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
@@ -12,6 +14,8 @@ from xml.etree.ElementTree import Element, SubElement, tostring
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
+
+from character_voices import STYLES
 
 ORIGIN = "https://learn.microsoft.com/azure/ai-services/speech-service/rest-text-to-speech"
 MAX_AUDIO = 12 * 1024 * 1024
@@ -32,6 +36,13 @@ class LocalVoice(BaseModel):
     model: str = Field(min_length=1, max_length=80)
     voice: str = Field(min_length=1, max_length=100)
     locale: str = Field(pattern=LOCALE.pattern, max_length=20)
+    provider: Literal["compatible", "qwen", "chatterbox", "voxcpm"] = "compatible"
+    style: Literal["goblin", "cartoon", "horror"] = "goblin"
+    chat: bool = True
+
+
+PROVIDERS = {"qwen": "Qwen3-TTS VoiceDesign", "chatterbox": "Chatterbox", "voxcpm": "VoxCPM2"}
+CHARACTER_PROBES = {"es": "Hola, comunidad.", "en": "Hello, everyone."}
 
 
 def local_address(value):
@@ -81,6 +92,16 @@ def entry(key, name, locale, engine, origin):
             "locale": locale, "origin": origin, "installed": True, "license": None, "commercial": "unknown"}
 
 
+def local_entry(key, spec):
+    voice = entry(key, spec["name"], spec["locale"], "api-local", spec["endpoint"])
+    provider = PROVIDERS.get(spec.get("provider"))
+    if provider:
+        voice.update(provider=provider, character=True)
+        if not spec.get("chat", True):
+            voice["previewOnly"] = True
+    return voice
+
+
 class VoiceApis:
     def __init__(self, file):
         self.file = file
@@ -96,9 +117,21 @@ class VoiceApis:
     def save_local(self, spec):
         clean = spec.model_dump()
         clean["endpoint"] = local_address(spec.endpoint)
+        if spec.provider != "compatible":
+            language = spec.locale.split("-")[0].lower()
+            if language not in CHARACTER_PROBES:
+                raise HTTPException(422, "character_language")
+            started = perf_counter()
+            self.request_speech(clean, CHARACTER_PROBES[language], 1)
+            probe_ms = round((perf_counter() - started) * 1000)
         with self.lock:
             data = self.local()
-            key = next((key for key, current in data.items() if all(clean[name] == current[name] for name in ("endpoint", "model", "voice", "locale"))), None)
+            identity = ("endpoint", "model", "voice", "locale", "provider", "style")
+            defaults = {"provider": "compatible", "style": "goblin"}
+            if spec.provider == "compatible":
+                clean["style"] = defaults["style"]
+            key = next((key for key, current in data.items()
+                        if all(clean[name] == current.get(name, defaults.get(name)) for name in identity)), None)
             if key is None:
                 if len(data) >= 200:
                     raise HTTPException(409, "voice_api_limit")
@@ -106,7 +139,10 @@ class VoiceApis:
                 key = uuid4().hex
             data[key] = clean
             self.write_local(data)
-            return entry(key, clean["name"], clean["locale"], "api-local", clean["endpoint"])
+        result = local_entry(key, clean)
+        if spec.provider != "compatible":
+            result["probeMs"] = probe_ms
+        return result
 
     def remove_local(self, key):
         with self.lock:
@@ -121,20 +157,36 @@ class VoiceApis:
         temp.replace(self.file)
 
     def catalog(self):
-        local = [entry(key, item["name"], item["locale"], "api-local", item["endpoint"]) for key, item in self.local().items()]
+        local = [local_entry(key, item) for key, item in self.local().items()]
         return local + list(self.cloud_voices.values())
 
     def synthesize_local(self, key, text, speed):
         spec = self.local().get(key)
         if not spec:
             raise HTTPException(404, "voice_unavailable")
+        return self.request_speech(spec, text, speed)
+
+    @staticmethod
+    def request_speech(spec, text, speed):
         headers = {"Content-Type": "application/json"}
-        key = os.getenv("STREAMVOX_LOCAL_TTS_KEY", "")
-        if key:
-            headers["Authorization"] = "Bearer " + key
-        body = json.dumps({"model": spec["model"], "voice": spec["voice"], "input": text, "speed": speed,
-                           "response_format": "wav"}).encode()
-        return validate_wave(call(local_address(spec["endpoint"]), headers, body))
+        token = os.getenv("STREAMVOX_LOCAL_TTS_KEY", "")
+        if token:
+            headers["Authorization"] = "Bearer " + token
+        provider = spec.get("provider", "compatible")
+        payload = {"model": spec["model"], "voice": spec["voice"], "input": text, "speed": speed,
+                   "response_format": "wav"}
+        if provider in PROVIDERS:
+            style = STYLES[spec["style"]]
+            language = spec["locale"].split("-")[0].lower()
+            if provider == "qwen":
+                payload.pop("voice")
+                payload.update(task_type="VoiceDesign", instructions=style.instruction,
+                               language={"es": "Spanish", "en": "English"}[language])
+            elif provider == "chatterbox":
+                payload.update(language=language, exaggeration=style.exaggeration)
+            elif provider == "voxcpm" and spec["voice"] == "default":
+                payload["input"] = f"({style.instruction}){text}"
+        return validate_wave(call(local_address(spec["endpoint"]), headers, json.dumps(payload).encode()))
 
     @staticmethod
     def azure_settings():

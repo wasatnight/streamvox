@@ -35,7 +35,10 @@ def test_alerts_deliver_follow_and_completed_streak_once_with_private_media(tmp_
     send("gift", msgId="124", giftType=1, repeatEnd=False, repeatCount=1, giftName="Rosa")
     send("gift", msgId="124", giftType=1, repeatEnd=True, repeatCount=3, giftName="Rosa")
     send("gift", msgId="124", giftType=1, repeatEnd=True, repeatCount=3, giftName="Rosa")
-    assert session.cursor == 0
+    activity = session.status(0, session.epoch)["events"]
+    assert session.cursor == 2
+    assert [item["metadata"]["event"] for item in activity] == ["follow", "gift"]
+    assert activity[1]["metadata"] == {"event": "gift", "gift": "Rosa", "count": 3}
 
     token = client.post("/v1/obs/link").json()["url"].split("#")[1]
     headers = {"Authorization": "Bearer " + token}

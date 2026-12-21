@@ -22,6 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 import kick_relay
+import character_voices
 import desktop_instance
 import obs
 import tikfinity
@@ -58,7 +59,7 @@ app.include_router(tikfinity.router)
 app.include_router(tiktok_alerts.router)
 app.include_router(desktop_instance.router)
 if DESKTOP_WEB:
-    ORIGINS.add("http://127.0.0.1:4783")
+    ORIGINS = {"http://127.0.0.1:4783"}
     app.mount("/app", StaticFiles(directory=DESKTOP_WEB, html=True))
 app.add_middleware(CORSMiddleware, allow_origins=list(ORIGINS), allow_methods=["GET", "POST", "DELETE"],
                    allow_headers=["Content-Type", "X-StreamVox"], expose_headers=["Server-Timing"])
@@ -224,7 +225,9 @@ def remove():
 
 @app.get("/v1/voice-catalog")
 def catalog():
-    return kokoro_voices(installed()) + piper.catalog() + voice_apis.catalog() + voice_lab.catalog()
+    kokoro_ready = installed()
+    return (kokoro_voices(kokoro_ready) + piper.catalog() + voice_apis.catalog()
+            + voice_lab.catalog() + character_voices.catalog(kokoro_ready))
 
 
 @app.get("/v1/voice-lab/status")
@@ -367,7 +370,7 @@ class Synthesis(BaseModel):
     text: str = Field(min_length=1, max_length=562)
     voice: str = Field(max_length=120)
     speed: float = Field(ge=0.5, le=2)
-    engine: Literal["kokoro", "piper", "api-local", "azure", "personal"] = "kokoro"
+    engine: Literal["kokoro", "piper", "api-local", "azure", "personal", "character"] = "kokoro"
     sample: bool = False
     speaker: int = Field(default=0, ge=0, le=10000)
 
@@ -416,10 +419,12 @@ def kokoro_wave(payload):
 @app.post("/v1/speech")
 async def synthesize_http(request: Request, payload: Synthesis, clip: UUID | None = None, prefetch: bool = False):
     global prefetch_engine
-    if prefetch and (clip or payload.sample or payload.engine not in {"personal", "kokoro", "piper"}):
+    uses_kokoro = payload.engine == "character" and payload.voice in character_voices.KOKORO_CHARACTERS
+    synth_engine = "kokoro" if uses_kokoro else payload.engine
+    if prefetch and (clip or payload.sample or payload.engine not in {"personal", "kokoro", "piper", "character"}):
         raise HTTPException(422, "invalid_voice_or_text")
     if not prefetch:
-        while prefetch_engine == payload.engine:
+        while prefetch_engine == synth_engine:
             if await request.is_disconnected():
                 raise HTTPException(499, "voice_lab_cancelled")
             await asyncio.sleep(.05)
@@ -428,7 +433,7 @@ async def synthesize_http(request: Request, payload: Synthesis, clip: UUID | Non
     if prefetch and not prefetch_lock.acquire(blocking=False):
         raise HTTPException(409, "busy")
     if prefetch:
-        prefetch_engine = payload.engine
+        prefetch_engine = synth_engine
     cancel = threading.Event()
 
     async def watch_disconnect():
@@ -459,7 +464,8 @@ def synthesize(payload: Synthesis, clip: UUID | None = None, cancel=None, prefet
         raise HTTPException(403, "azure_samples_only")
     if clip and not obs.bridge.studio_status()["attached"]:
         raise HTTPException(409, "obs_unavailable")
-    cacheable = payload.sample and payload.text in SAMPLE_TEXTS and payload.engine in {"kokoro", "piper"}
+    shaped = character_voices.KOKORO_CHARACTERS.get(payload.voice) if payload.engine == "character" else None
+    cacheable = payload.sample and payload.text in SAMPLE_TEXTS and (payload.engine in {"kokoro", "piper"} or shaped is not None)
     if payload.engine == "piper" and not piper.installed(payload.voice):
         raise HTTPException(409, "model_missing")
     if payload.engine == "kokoro" and not installed():
@@ -467,7 +473,7 @@ def synthesize(payload: Synthesis, clip: UUID | None = None, cancel=None, prefet
     cache_key = (payload.engine, payload.voice, payload.speaker, payload.text, payload.speed)
     timings = {}
     try:
-        if payload.engine == "kokoro" and cacheable:
+        if (payload.engine == "kokoro" or shaped) and cacheable:
             cache_key += (selected_kokoro_model()[1], signatures())
         with sample_lock:
             wav_bytes = sample_cache.get(cache_key) if cacheable else None
@@ -477,6 +483,11 @@ def synthesize(payload: Synthesis, clip: UUID | None = None, cancel=None, prefet
         if not wav_bytes:
             if payload.engine == "kokoro":
                 wav_bytes = kokoro_wave(payload)
+            elif shaped:
+                base, style = shaped
+                wav_bytes = character_voices.shape_kokoro(kokoro_wave(payload.model_copy(update={"voice": base})), style)
+            elif payload.engine == "character":
+                wav_bytes = character_voices.espeak_wave(payload.voice, payload.text, payload.speed)
             elif payload.engine == "piper":
                 wav_bytes = piper.synthesize(payload.voice, payload.text, payload.speed, payload.speaker)
             elif payload.engine == "api-local":

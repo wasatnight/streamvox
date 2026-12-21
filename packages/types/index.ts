@@ -19,10 +19,11 @@ export interface ChatConnector {
   stop(): void;
 }
 export type OutputRoute = 'desktop' | 'obs';
-export type EngineId = 'kokoro' | 'browser' | 'piper' | 'api-local' | 'azure' | 'personal';
+export type EngineId = 'kokoro' | 'browser' | 'piper' | 'api-local' | 'azure' | 'personal' | 'character';
 export type Voice = {
   id: string; name: string; engine: EngineId; language: string; locale: string;
   license: string | null; origin: string; installed: boolean; commercial: 'per-license' | 'unknown';
+  provider?: string; character?: boolean; previewOnly?: boolean;
   quality?: string; bytes?: number; speaker?: number; speakerCount?: number; speakers?: Record<number, string>;
 };
 export type Playback = {

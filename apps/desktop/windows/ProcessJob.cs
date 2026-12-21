@@ -14,12 +14,12 @@ internal sealed class ProcessJob : IDisposable
     public ProcessJob()
     {
         handle = CreateJobObject(IntPtr.Zero, null);
-        if (handle.IsInvalid) throw new Win32Exception();
+        if (handle.IsInvalid) throw NativeError("CreateJobObject");
         var setup = new ExtendedLimits();
         setup.Basic.Flags = 0x2000; // JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
         if (!SetInformationJobObject(handle, 9, ref setup, (uint)Marshal.SizeOf(typeof(ExtendedLimits))))
         {
-            var error = new Win32Exception();
+            var error = NativeError("SetInformationJobObject");
             handle.Dispose();
             throw error;
         }
@@ -27,12 +27,10 @@ internal sealed class ProcessJob : IDisposable
 
     public Process Start(ProcessStartInfo info, string logPath)
     {
-        var inheritance = new SecurityAttributes { Size = Marshal.SizeOf(typeof(SecurityAttributes)), Inherit = true };
         // Open the log with append access so simultaneous writers never overwrite it.
-        using (var log = CreateFile(logPath, 4, 7, ref inheritance, 4, 0x80, IntPtr.Zero))
-        using (var input = CreateFile("NUL", 0x80000000, 3, ref inheritance, 3, 0x80, IntPtr.Zero))
+        using (var log = OpenInheritedFile(logPath, 4, 7, 4, "CreateFile (service log)"))
+        using (var input = OpenInheritedFile("NUL", 0x80000000, 3, 3, "CreateFile (NUL)"))
         {
-            if (log.IsInvalid || input.IsInvalid) throw new Win32Exception();
             var startup = new StartupInfo {
                 Size = Marshal.SizeOf(typeof(StartupInfo)), Flags = 0x100,
                 Input = input.DangerousGetHandle(), Output = log.DangerousGetHandle(), Error = log.DangerousGetHandle()
@@ -47,7 +45,7 @@ internal sealed class ProcessJob : IDisposable
             {
                 const uint suspendedUnicodeNoWindow = 0x08000404;
                 if (!CreateProcess(info.FileName, command, IntPtr.Zero, IntPtr.Zero, true, suspendedUnicodeNoWindow,
-                    environment, info.WorkingDirectory, ref startup, out child)) throw new Win32Exception();
+                    environment, info.WorkingDirectory, ref startup, out child)) throw NativeError("CreateProcess");
             }
             finally { Marshal.FreeHGlobal(environment); }
 
@@ -55,9 +53,11 @@ internal sealed class ProcessJob : IDisposable
             try
             {
                 // A Windows venv launcher can spawn the real Python interpreter immediately.
-                if (!AssignProcessToJobObject(handle, child.Process)) throw new Win32Exception();
+                if (!AssignProcessToJobObject(handle, child.Process)) throw NativeError("AssignProcessToJobObject");
                 process = Process.GetProcessById(child.ProcessId);
-                if (ResumeThread(child.Thread) == UInt32.MaxValue) throw new Win32Exception();
+                // Keep a handle while the child is suspended so even immediate failures retain an exit code.
+                if (process.SafeHandle.IsInvalid) throw new InvalidOperationException("Could not retain the child process handle.");
+                if (ResumeThread(child.Thread) == UInt32.MaxValue) throw NativeError("ResumeThread");
                 return process;
             }
             catch
@@ -72,6 +72,22 @@ internal sealed class ProcessJob : IDisposable
                 CloseHandle(child.Process);
             }
         }
+    }
+
+    private static SafeFileHandle OpenInheritedFile(string path, uint access, uint share, uint disposition, string operation)
+    {
+        var inheritance = new SecurityAttributes { Size = Marshal.SizeOf(typeof(SecurityAttributes)), Inherit = true };
+        var file = CreateFile(path, access, share, ref inheritance, disposition, 0x80, IntPtr.Zero);
+        if (!file.IsInvalid) return file;
+        var error = NativeError(operation);
+        file.Dispose();
+        throw error;
+    }
+
+    private static Win32Exception NativeError(string operation)
+    {
+        int code = Marshal.GetLastWin32Error();
+        return new Win32Exception(code, operation + " (Win32 " + code + "): " + new Win32Exception(code).Message);
     }
 
     public void Dispose() { handle.Dispose(); }

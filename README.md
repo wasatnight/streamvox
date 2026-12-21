@@ -11,7 +11,7 @@ Lee el chat en directo o desde el simulador, aplica reglas de moderación y repr
 
 [![Versión v0.2.0-beta.6](https://img.shields.io/badge/release-v0.2.0--beta.6-8A2BE2?style=for-the-badge)](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.6)
 [![Windows 10 y 11 de 64 bits](https://img.shields.io/badge/Windows-10%2F11%20x64-0078D6?style=for-the-badge&logo=windows)](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.6/StreamVox-0.2.0-beta.6-Windows-x64-Setup.exe)
-[![Licencia Apache 2.0](https://img.shields.io/badge/Licencia-Apache--2.0-green?style=for-the-badge)](LICENSE)
+[![Licencia GPLv3](https://img.shields.io/badge/Licencia-GPL--3.0-blue?style=for-the-badge)](LICENSE)
 
 [📥 Descargar instalador (.exe)](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.6/StreamVox-0.2.0-beta.6-Windows-x64-Setup.exe) · [📦 Descargar en ZIP](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.6/StreamVox-0.2.0-beta.6-Windows-x64-Setup.zip) · [🔐 Publicación y SHA-256](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.6)
 
@@ -47,6 +47,8 @@ Lee el chat en directo o desde el simulador, aplica reglas de moderación y repr
 ---
 
 ## 🪟 Beta para Windows (10/11 x64)
+
+La candidata local **0.2.0-beta.7** se prueba desde la carpeta de compilación y su instalador para revisión. Los enlaces de descarga pública corresponden a beta.6. [Guía de prueba](docs/WINDOWS.md#probar-la-candidata-020-beta7) · [Actualización de beta.6 a beta.7](docs/WINDOWS.md#actualizar-de-beta6-a-beta7)
 
 1. Descarga el [instalador de StreamVox 0.2.0-beta.6](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.6). La publicación incluye el SHA-256 para verificar el archivo.
 2. Ejecuta el instalador y abre **StreamVox** desde Inicio.
@@ -108,4 +110,4 @@ Si `.venv` ya tiene las dependencias instaladas, basta con ejecutar la última l
 
 ## 📄 Licencia
 
-El código propio de StreamVox by VoxTexto se ofrece bajo [Apache-2.0](LICENSE). Los componentes y modelos de terceros tienen sus propias licencias. [Créditos y licencias](THIRD_PARTY_NOTICES.md).
+La distribucion integrada de StreamVox by VoxTexto se ofrece bajo [GPL-3.0-only](LICENSE). El codigo original de nuestra autoria conserva tambien su licencia [Apache-2.0](LICENSE-APACHE). Los componentes, motores y modelos de terceros mantienen sus propias licencias y condiciones de uso. Consulta los [avisos de terceros](THIRD_PARTY_NOTICES.md) y la [disponibilidad del codigo fuente](SOURCE_AVAILABILITY.md).

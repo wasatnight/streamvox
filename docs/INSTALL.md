@@ -8,6 +8,33 @@ Si la biblioteca indica que el servicio de voz no está disponible, comprueba la
 
 Para usar Piper, instala su dependencia opcional en el mismo entorno y reinicia el servicio. En **Biblioteca de voces**, filtra por **Piper**, elige un paquete y pulsa **Instalar voz**. Puedes filtrar por idioma o buscar una variante como `es-MX`. Las descargas individuales contactan con Hugging Face.
 
+## Voces de personaje
+
+En **Biblioteca de voces → Voces de personaje**, las variantes de Kokoro reutilizan el modelo existente. Incluyen el duende bromista, la presentadora animada y el narrador de terror en español e inglés. El efecto se aplica al WAV antes de reproducirlo en Escritorio u OBS.
+
+Si tienes [eSpeak NG](https://github.com/espeak-ng/espeak-ng/releases) instalado, StreamVox detecta su ejecutable en el PATH o en su ubicación típica de Windows. Para una copia portable, configura `STREAMVOX_ESPEAK_PATH` con la ruta absoluta a `espeak-ng.exe` antes de iniciar el servicio. Así aparecen el robot retro, el susurro espectral y la voz monstruosa en ambos idiomas. Se utiliza como ejecutable externo.
+
+Para los otros motores, abre **Biblioteca de voces → APIs de voz**, elige el motor y el estilo, y usa **Verificar y agregar**. StreamVox envía una frase de prueba al servidor local, valida el WAV y muestra cuánto tardó la prueba. Estas voces quedan disponibles para muestras. Marca **Usar también en la cola del chat** al agregar una voz si quieres seleccionarla para el chat o incluirla en la rotación.
+
+| Motor | Puerto sugerido | ID de modelo |
+| --- | --- | --- |
+| Qwen3-TTS VoiceDesign | 8091 | `Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign` |
+| Chatterbox multilingüe | 8092 | `chatterbox` |
+| Chatterbox Turbo en inglés | 8092 | `chatterbox-turbo` |
+| VoxCPM2 | 8093 | `openbmb/VoxCPM2` |
+
+Puedes usar el adaptador opcional de StreamVox con las dependencias de un solo motor por entorno. Con FastAPI, Uvicorn y el paquete oficial del motor (`qwen-tts`, `chatterbox-tts` o `voxcpm`) instalados en ese entorno, inicia el que quieras probar. Ejecuta cada línea por separado desde la raíz con el Python correspondiente.
+
+```powershell
+python services/tts/character_server.py qwen --device cpu
+python services/tts/character_server.py chatterbox --device cpu
+python services/tts/character_server.py voxcpm --device cpu
+```
+
+Para Turbo, sustituye `chatterbox` por `chatterbox-turbo` y registra la voz en inglés. El estilo Duende incluye una risita con esa variante. Puedes usar `--device cuda` si tu entorno PyTorch y tu GPU lo soportan, y `--weights` con un directorio compatible que ya tengas. Los modelos avanzados pueden necesitar varios GB y sus tiempos dependen del equipo. El adaptador usa el ID de voz `default`.
+
+También puedes conectar un servidor existente que entregue WAV mediante `/v1/audio/speech`. Qwen usa los campos `task_type`, `instructions` y `language` de [vLLM-Omni](https://docs.vllm.ai/projects/vllm-omni/en/stable/user_guide/examples/online_serving/text_to_speech/). En VoxCPM2, puedes usar `default` con descripción o indicar un ID de voz preparado en tu servidor. Las variantes de API permanecen en la máquina donde se configuraron.
+
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r services/tts/requirements-piper.txt
 ```

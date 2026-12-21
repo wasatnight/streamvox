@@ -148,7 +148,7 @@ async function decodeSpeech(wav: ArrayBuffer, timing: PreparedSpeech['timing'], 
 }
 
 export function canPrepareSpeech(voice: Voice) {
-  return voice.engine === 'kokoro' || voice.engine === 'piper' || voice.engine === 'personal';
+  return voice.engine === 'kokoro' || voice.engine === 'piper' || voice.engine === 'personal' || voice.engine === 'character';
 }
 
 export async function prepareSpeech(input: SynthesisRequest, signal: AbortSignal): Promise<PreparedSpeech> {
@@ -266,5 +266,5 @@ const localSpeech: TTSEngine = {
   },
 };
 export const engines: Record<EngineId, TTSEngine> = {
-  browser, kokoro: localSpeech, piper: localSpeech, 'api-local': localSpeech, azure: localSpeech, personal: localSpeech,
+  browser, kokoro: localSpeech, piper: localSpeech, 'api-local': localSpeech, azure: localSpeech, personal: localSpeech, character: localSpeech,
 };

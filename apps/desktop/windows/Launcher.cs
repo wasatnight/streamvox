@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
@@ -17,20 +18,23 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("StreamVox by VoxTexto")]
 [assembly: AssemblyProduct("StreamVox by VoxTexto")]
 [assembly: AssemblyCompany("VoxTexto")]
-[assembly: AssemblyVersion("0.2.0.6")]
-[assembly: AssemblyInformationalVersion("0.2.0-beta.6")]
+[assembly: AssemblyVersion("0.2.0.7")]
+[assembly: AssemblyFileVersion("0.2.0.7")]
+[assembly: AssemblyInformationalVersion("0.2.0-beta.7")]
 
 internal sealed class Studio : Form
 {
     private const string Address = LocalService.Address;
     private const string InstanceName = @"Local\StreamVox-by-VoxTexto";
     private const string WindowTitle = "StreamVox by VoxTexto";
+    private const string StartupLog = "desktop-startup.log";
+    private const string ServiceLog = "launcher.log";
     private const int DwmCaptionColor = 35;
     private const int DwmTextColor = 36;
     private const int DwmDefaultColor = -1;
     private static readonly Color WindowBackground = Color.FromArgb(11, 10, 14);
     private readonly string root = AppDomain.CurrentDomain.BaseDirectory;
-    private readonly string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StreamVox");
+    private readonly string data;
     private readonly Label message = new Label { AutoSize = true, ForeColor = Color.White, MaximumSize = new Size(560, 0) };
     private readonly Label heading = new Label { Text = WindowTitle, AutoSize = true };
     private readonly Button retry = new Button { AutoSize = true, Visible = false };
@@ -45,6 +49,7 @@ internal sealed class Studio : Form
     private Process service;
     private WebView2 browser;
     private bool microphoneApproved;
+    private bool starting;
 
     [STAThread]
     private static void Main()
@@ -115,8 +120,11 @@ internal sealed class Studio : Form
         return false;
     }
 
-    public Studio()
+    public Studio() : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StreamVox")) { }
+
+    internal Studio(string dataDirectory)
     {
+        data = dataDirectory;
         Text = WindowTitle;
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition = FormStartPosition.CenterScreen;
@@ -136,15 +144,26 @@ internal sealed class Studio : Form
         Shown += async delegate { await Start(); };
         retry.Click += async delegate { await Start(); };
         recover.Click += async delegate { await Start(true); };
-        logs.Click += delegate {
-            string file = Path.Combine(data, "launcher.log");
+        logs.Click += delegate { OpenLogs(); };
+        FormClosing += delegate {
+            closing.Cancel();
+            StopStudio();
+        };
+    }
+
+    private void OpenLogs()
+    {
+        try
+        {
+            var file = Path.Combine(data, StartupLog);
+            if (!File.Exists(file)) file = Path.Combine(data, ServiceLog);
             if (File.Exists(file)) Process.Start("explorer.exe", "/select," + Quote(file));
             else if (Directory.Exists(data)) Process.Start("explorer.exe", Quote(data));
-        };
-        FormClosing += delegate {
-            try { RequestGracefulExit(); }
-            finally { closing.Cancel(); Stop(); }
-        };
+        }
+        catch (Win32Exception error)
+        {
+            MessageBox.Show(this, data + Environment.NewLine + error.Message, logs.Text);
+        }
     }
 
     private void FormatProgress()
@@ -217,24 +236,32 @@ internal sealed class Studio : Form
 
     private async Task Start(bool replaceDevelopment = false)
     {
+        if (starting || closing.IsCancellationRequested) return;
+        starting = true;
         retry.Visible = logs.Visible = recover.Visible = false;
         heading.Text = WindowTitle;
         message.Text = Copy("Iniciando StreamVox…", "Starting StreamVox…");
         try
         {
             Directory.CreateDirectory(data);
+            WriteLog("START: Desktop launcher initialized (" + Application.ProductVersion + ")");
             using (var http = new HttpClient(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false }))
             {
                 http.Timeout = TimeSpan.FromSeconds(1);
                 http.MaxResponseContentBufferSize = 8192;
+                http.DefaultRequestHeaders.ConnectionClose = true;
+                WriteLog("STEP 1: Checking local port");
                 if (!await EnsureLocalPort(http, replaceDevelopment)) return;
 
+                WriteLog("STEP 2: Checking WebView2 runtime");
                 CoreWebView2Environment.GetAvailableBrowserVersionString();
+                WriteLog("STEP 3: Creating Windows Job Object");
                 lock (processLock) { job = new ProcessJob(); }
                 var library = Path.Combine(data, "runtime");
                 var python = Path.Combine(library, "Scripts", "python.exe");
                 var requirements = Path.Combine(root, "requirements.lock");
                 var marker = Path.Combine(library, "streamvox-runtime");
+                WriteLog("STEP 4: Validating Python runtime");
                 string fingerprint;
                 using (var sha = SHA256.Create())
                 using (var file = File.OpenRead(requirements))
@@ -253,13 +280,17 @@ internal sealed class Studio : Form
 
                 message.Text = "Iniciando el servicio de voz…";
                 var token = Guid.NewGuid().ToString("N");
+                WriteLog("STEP 5: Starting Python backend");
                 service = StartProcess(python, Quote(Path.Combine(root, "service", "streamvox.py")), token);
                 for (var attempt = 0; ; attempt++)
                 {
                     closing.Token.ThrowIfCancellationRequested();
                     if (service.HasExited || attempt >= 40)
                     {
-                        if (service.HasExited && !LocalService.PortAvailable())
+                        bool exited = service.HasExited;
+                        if (exited) WriteLog("Python backend exited with code " + service.ExitCode + ".");
+                        else WriteLog("Python backend did not answer the authenticated readiness check in time.");
+                        if (exited && !LocalService.PortAvailable())
                         {
                             Stop();
                             if (!await EnsureLocalPort(http, false)) return;
@@ -269,13 +300,18 @@ internal sealed class Studio : Form
                     if (await Reached(http, "/v1/desktop/ready", token)) break;
                     await Task.Delay(400, closing.Token);
                 }
+                WriteLog("STEP 6: Backend ready");
             }
 
             closing.Token.ThrowIfCancellationRequested();
             browser = new WebView2 { Dock = DockStyle.Fill, Visible = false };
             Controls.Add(browser);
+            WriteLog("STEP 7: Creating WebView2 environment");
             var environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(data, "webview"));
+            closing.Token.ThrowIfCancellationRequested();
+            WriteLog("STEP 8: Initializing WebView2");
             await browser.EnsureCoreWebView2Async(environment);
+            closing.Token.ThrowIfCancellationRequested();
             browser.CoreWebView2.Settings.AreDevToolsEnabled = false;
             browser.CoreWebView2.Settings.AreHostObjectsAllowed = false;
             browser.CoreWebView2.Settings.IsWebMessageEnabled = false;
@@ -293,22 +329,46 @@ internal sealed class Studio : Form
                 if (Uri.TryCreate(args.Uri, UriKind.Absolute, out link) && link.Scheme == Uri.UriSchemeHttps)
                     Process.Start(new ProcessStartInfo(link.AbsoluteUri) { UseShellExecute = true });
             };
-            browser.CoreWebView2.Navigate(Address + "/app/#studio");
+            WriteLog("STEP 9: Navigating to Studio");
+            await LoadStudio(browser.CoreWebView2);
             browser.Visible = true;
             browser.BringToFront();
+            WriteLog("SUCCESS: Studio initialized");
         }
         catch (Exception error)
         {
-            Stop();
+            if (!closing.IsCancellationRequested) WriteLog(error.ToString());
+            StopStudio();
             if (closing.IsCancellationRequested || IsDisposed) return;
-            if (browser != null) { browser.Dispose(); browser = null; }
-            WriteLog(error.ToString());
             heading.Text = Copy("StreamVox necesita atención", "StreamVox needs attention");
             message.Text = error is WebView2RuntimeNotFoundException
-                ? "Falta Microsoft Edge WebView2. Ejecuta el instalador con conexión y vuelve a abrir StreamVox."
+                ? Copy("Falta Microsoft Edge WebView2 Runtime. Instálalo desde la página de Microsoft y vuelve a abrir StreamVox.",
+                       "Microsoft Edge WebView2 Runtime is missing. Install it from Microsoft and reopen StreamVox.")
+                  + Environment.NewLine + "https://developer.microsoft.com/en-us/microsoft-edge/webview2/consumer"
                 : error.Message;
             retry.Visible = logs.Visible = true;
         }
+        finally { starting = false; }
+    }
+
+    private async Task LoadStudio(CoreWebView2 view)
+    {
+        var loaded = new TaskCompletionSource<CoreWebView2NavigationCompletedEventArgs>(TaskCreationOptions.RunContinuationsAsynchronously);
+        EventHandler<CoreWebView2NavigationCompletedEventArgs> complete = (sender, args) => loaded.TrySetResult(args);
+        view.NavigationCompleted += complete;
+        try
+        {
+            view.Navigate(Address + "/app/#studio");
+            await Task.WhenAny(loaded.Task, Task.Delay(TimeSpan.FromSeconds(20), closing.Token));
+            closing.Token.ThrowIfCancellationRequested();
+            if (!loaded.Task.IsCompleted)
+                throw new TimeoutException(Copy("WebView2 tardó demasiado en cargar el estudio.", "WebView2 timed out while loading the studio."));
+            var result = await loaded.Task;
+            if (!result.IsSuccess || result.HttpStatusCode < 200 || result.HttpStatusCode >= 300)
+                throw new InvalidOperationException(Copy("WebView2 no pudo cargar el estudio", "WebView2 could not load the studio") +
+                    " (" + result.WebErrorStatus + ", HTTP " + result.HttpStatusCode + ").");
+        }
+        finally { view.NavigationCompleted -= complete; }
     }
 
     private async Task<bool> EnsureLocalPort(HttpClient http, bool replaceDevelopment)
@@ -431,7 +491,10 @@ internal sealed class Studio : Form
         {
             process.WaitForExit();
             if (process.ExitCode != 0)
+            {
+                WriteLog("Runtime setup exited with code " + process.ExitCode + ". See " + ServiceLog + ".");
                 throw new InvalidOperationException("No se pudieron preparar los motores de voz. Comprueba Internet y vuelve a intentarlo.");
+            }
         }
     }
 
@@ -447,18 +510,22 @@ internal sealed class Studio : Form
         info.EnvironmentVariables["PYTHONUTF8"] = "1";
         info.EnvironmentVariables["PYTHONUNBUFFERED"] = "1";
         info.EnvironmentVariables["PYTHONNOUSERSITE"] = "1";
+        info.EnvironmentVariables.Remove("PYTHONHOME");
+        info.EnvironmentVariables.Remove("PYTHONPATH");
+        info.EnvironmentVariables.Remove("VIRTUAL_ENV");
         if (token != null)
         {
             info.EnvironmentVariables["STREAMVOX_DATA"] = Path.Combine(data, "data");
             info.EnvironmentVariables["STREAMVOX_WEB_DIST"] = Path.Combine(root, "web");
             info.EnvironmentVariables["STREAMVOX_DESKTOP_SESSION"] = token;
+            info.EnvironmentVariables["STREAMVOX_DESKTOP_STATE"] = data;
             using (var owner = Process.GetCurrentProcess())
                 info.EnvironmentVariables["STREAMVOX_DESKTOP_OWNER"] = owner.Id.ToString(CultureInfo.InvariantCulture);
         }
         lock (processLock)
         {
             closing.Token.ThrowIfCancellationRequested();
-            return job.Start(info, Path.Combine(data, "launcher.log"));
+            return job.Start(info, Path.Combine(data, ServiceLog));
         }
     }
 
@@ -473,6 +540,21 @@ internal sealed class Studio : Form
         }
     }
 
+    private void StopStudio()
+    {
+        try
+        {
+            if (browser != null)
+            {
+                Controls.Remove(browser);
+                browser.Dispose();
+                browser = null;
+            }
+            RequestGracefulExit();
+        }
+        finally { Stop(); }
+    }
+
     private void RequestGracefulExit()
     {
         if (service == null || service.HasExited) return;
@@ -485,6 +567,7 @@ internal sealed class Studio : Form
                 using (var timeout = new CancellationTokenSource(900))
                 {
                     http.MaxResponseContentBufferSize = 8192;
+                    http.DefaultRequestHeaders.ConnectionClose = true;
                     var existing = await LocalService.Identify(http, data, timeout.Token);
                     if (existing == null || existing.Development || existing.Owner != pid)
                     {
@@ -496,7 +579,7 @@ internal sealed class Studio : Form
                     return response == HttpStatusCode.NoContent;
                 }
             }).GetAwaiter().GetResult();
-            if (requested && !service.WaitForExit(1500)) WriteLog("Desktop service did not exit within the grace period.");
+            if (requested && !service.WaitForExit(4000)) WriteLog("Desktop service did not exit within the grace period.");
         }
         catch (HttpRequestException) { WriteLog("Desktop service did not respond to the shutdown request."); }
         catch (TaskCanceledException) { WriteLog("Desktop service shutdown request timed out."); }
@@ -507,7 +590,7 @@ internal sealed class Studio : Form
         if (String.IsNullOrEmpty(line)) return;
         lock (logLock)
         {
-            try { File.AppendAllText(Path.Combine(data, "launcher.log"), line + Environment.NewLine); }
+            try { File.AppendAllText(Path.Combine(data, StartupLog), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + " | " + line + Environment.NewLine); }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
         }

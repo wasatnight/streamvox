@@ -28,6 +28,8 @@ A preview of the redesign on `main`. The 13-second GIF shows simulated Twitch, K
 
 Download the [Windows 10/11 x64 beta installer](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.6) from GitHub Releases. The first launch downloads the speech engine dependencies. See the [Windows test guide](docs/WINDOWS.md).
 
+The **0.2.0-beta.7** candidate is available as a local review build. The public download links point to beta.6. [Windows candidate testing instructions](docs/WINDOWS.md#probar-la-candidata-020-beta7) · [Upgrade from beta.6 to beta.7](docs/WINDOWS.md#actualizar-de-beta6-a-beta7)
+
 ## Run locally
 
 Install Node.js 22.12 or newer, then open a terminal in the project directory.
@@ -49,4 +51,4 @@ Install the optional Kokoro model in **Voice library**. Preview Dora in Spanish 
 
 [Set up Twitch, Kick, TikTok LIVE, and OBS](docs/PLATFORMS.md) in Integrations. Kick requires an HTTPS gateway and TikTok LIVE uses TikFinity Desktop in experimental mode. The Tauri development host requires Rust, MSVC, and WebView2.
 
-Preferences stay on the device. Chat and audio stay in session memory. Code is licensed under [Apache-2.0](LICENSE). See the [third-party notices](THIRD_PARTY_NOTICES.md).
+Preferences stay on the device. Chat and audio stay in session memory. The integrated distribution of StreamVox by VoxTexto is licensed under [GPL-3.0-only](LICENSE). Our original project code also retains its [Apache-2.0 license](LICENSE-APACHE). Third-party components, engines and voice models retain their respective licenses and usage terms. See the [third-party notices](THIRD_PARTY_NOTICES.md) and [source availability](SOURCE_AVAILABILITY.md).

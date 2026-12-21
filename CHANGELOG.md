@@ -1,5 +1,21 @@
 # Cambios
 
+## 0.2.0 beta 7 · Candidata para Windows
+
+- Diseño Charcoal / Glass Portrait con chat adaptable a monitores verticales y horizontales.
+- Voces de personaje con efectos locales de Kokoro, detección opcional de eSpeak NG y presets para conectar motores externos. Las voces verificadas se pueden habilitar en la cola.
+- El lanzador comprueba el arranque de Python y la navegación inicial de WebView2 por separado. **Abrir registro** selecciona `desktop-startup.log`. La salida de Python y de la preparación del entorno se conserva en `launcher.log`.
+- Se mantiene el puerto 4783 y la verificación de identidad antes de recuperar un servicio de StreamVox. La instalación usa sus propios recursos web y runtime, al margen de las herramientas de desarrollo.
+
+- Chat cronologico y limpieza de mensajes y alertas de prueba.
+- Alertas de seguidores y regalos de TikTok LIVE con soporte transparente para OBS y formato vertical 9:16.
+- Instalador ligero: reduccion aproximada del 55.2% en la candidata probada.
+- Descarga independiente de Microsoft Visual C++ con verificacion de firma digital.
+- Correccion del inicio automatico posterior a la instalacion.
+- Distribucion integrada bajo GPL-3.0-only, conservando Apache-2.0 para el codigo original.
+- Inventarios de licencias, avisos de terceros y documentacion de disponibilidad del codigo fuente.
+- Revision de licencias de terceros y validacion limpia pendientes antes de la publicacion.
+
 ## 0.2.0 beta 6 · Windows
 
 - Modo Directo reúne perfiles, precarga de la voz, estado de Twitch, Kick, TikTok LIVE y OBS, y pruebas de voz y alertas. Los perfiles nuevos guardan el nivel y silencio de Escritorio y OBS.
