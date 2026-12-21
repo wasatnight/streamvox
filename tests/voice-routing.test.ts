@@ -1,12 +1,20 @@
 import { expect, it, vi } from 'vitest';
 import { simulate, Simulator } from '../packages/connectors';
 import { ChatAuthorColors } from '../packages/core/chat-author';
-import { kokoroVoices } from '../packages/core/engines';
+import type { Voice } from '../packages/types';
+
+const fixture = (id: string, language: string): Voice => ({
+  id, name: id, engine: 'piper', language, locale: language, installed: true,
+  license: null, commercial: 'unknown', origin: '',
+});
+
+const piperVoices = () => [fixture('ef_dora', 'es'), fixture('em_alex', 'es'),
+  fixture('em_santa', 'es'), fixture('af_bella', 'en')];
 import { selectVoice, VoiceRotation, voiceKey } from '../packages/core/voice-routing';
 import type { VoiceRoute } from '../packages/core/voice-routing';
 
 it('applies user rules ahead of platform rules and preserves the language boundary', () => {
-  const voices = kokoroVoices(true);
+  const voices = piperVoices();
   const dora = voices.find(voice => voice.id === 'ef_dora')!;
   const alex = voices.find(voice => voice.id === 'em_alex')!;
   const bella = voices.find(voice => voice.id === 'af_bella')!;
@@ -23,7 +31,7 @@ it('applies user rules ahead of platform rules and preserves the language bounda
 
 it('rotates through compatible voices before repeating and honors explicit assignments', () => {
   const rotation = new VoiceRotation();
-  const voices = kokoroVoices(true);
+  const voices = piperVoices();
   const message = simulate('Hola', 'Luna', 'kick', 'es');
   const select = (routes: VoiceRoute[] = []) =>
     selectVoice(message, voices, routes, '', choices => rotation.pick(message.language, choices))!;
@@ -31,13 +39,13 @@ it('rotates through compatible voices before repeating and honors explicit assig
   expect(new Set(firstCycle.map(voiceKey)).size).toBe(3);
   expect(firstCycle.every(voice => voice.language === 'es')).toBe(true);
   expect(voiceKey(select())).not.toBe(voiceKey(firstCycle[2]));
-  expect(select([{ scope: 'platform', match: 'kick', language: 'es', voiceId: 'kokoro/ef_dora' }]).id).toBe('ef_dora');
-  expect(selectVoice(message, voices, [], 'kokoro/em_alex')?.id).toBe('em_alex');
+  expect(select([{ scope: 'platform', match: 'kick', language: 'es', voiceId: 'piper/ef_dora' }]).id).toBe('ef_dora');
+  expect(selectVoice(message, voices, [], 'piper/em_alex')?.id).toBe('em_alex');
 });
 
 it('rotates through individual Piper speakers and checks which packages remain available', () => {
   const rotation = new VoiceRotation();
-  const [dora] = kokoroVoices(true);
+  const [dora] = piperVoices();
   const piper = { ...dora, engine: 'piper' as const, id: 'bank', speakerCount: 3 };
   const firstCycle = Array.from({ length: 3 }, () => rotation.pick('es', [piper])!);
   expect(new Set(firstCycle.map(voiceKey))).toEqual(new Set(['piper/bank', 'piper/bank#1', 'piper/bank#2']));

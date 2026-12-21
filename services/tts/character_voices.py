@@ -1,4 +1,4 @@
-"""Original character presets using the local Kokoro model or eSpeak NG."""
+"""Original character presets using an independently installed eSpeak NG executable."""
 
 from dataclasses import dataclass
 import io
@@ -34,14 +34,6 @@ STYLES = {
                      "A fictional horror narrator with a low, hushed voice and deliberate suspenseful delivery.",
                      .83, echo_ms=85, exaggeration=.45),
 }
-KOKORO_BASES = {
-    "es": {"goblin": "em_alex", "cartoon": "ef_dora", "horror": "em_santa"},
-    "en": {"goblin": "am_puck", "cartoon": "af_bella", "horror": "am_michael"},
-}
-KOKORO_CHARACTERS = {
-    f"{style}-{language}": (base, STYLES[style])
-    for language, voices in KOKORO_BASES.items() for style, base in voices.items()
-}
 ESPEAK_CHARACTERS = {
     f"{key}-{language}": (f"{variant}+{effect}", language, es if language == "es" else en)
     for language, variant in (("es", "es-419"), ("en", "en-us"))
@@ -72,12 +64,8 @@ def espeak_executable():
     return None
 
 
-def catalog(kokoro_ready):
+def catalog():
     entries = []
-    for key, (_, style) in KOKORO_CHARACTERS.items():
-        language = key.rsplit("-", 1)[1]
-        entries.append(entry(key, getattr(style, language), language, "es" if language == "es" else "en-US", "Kokoro", kokoro_ready,
-                             "Apache-2.0", "https://huggingface.co/hexgrad/Kokoro-82M"))
     espeak_ready = espeak_executable() is not None
     for key, (_, language, name) in ESPEAK_CHARACTERS.items():
         entries.append(entry(key, name, language, "es-419" if language == "es" else "en-US", "eSpeak NG", espeak_ready,
@@ -104,21 +92,6 @@ def encode_wave(samples, rate, channels=1):
         wav.setparams((channels, 2, rate, 0, "NONE", "not compressed"))
         wav.writeframes(pcm.tobytes())
     return output.getvalue()
-
-
-def shape_kokoro(raw, style):
-    with wave.open(io.BytesIO(raw), "rb") as wav:
-        rate = wav.getframerate()
-        audio = np.frombuffer(wav.readframes(wav.getnframes()), dtype="<i2").astype(np.float32) / 32768
-    positions = np.arange(0, len(audio), style.pitch)
-    shifted = np.interp(positions, np.arange(len(audio)), audio)
-    if style.echo_ms:
-        delay = round(style.echo_ms * rate / 1000)
-        echo = np.zeros(len(shifted) + delay)
-        echo[:len(shifted)] = shifted
-        echo[delay:] += .18 * shifted
-        shifted = echo
-    return encode_wave(shifted, rate)
 
 
 def espeak_wave(key, text, speed):

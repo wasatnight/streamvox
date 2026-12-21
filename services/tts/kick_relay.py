@@ -34,7 +34,7 @@ def relay_settings():
     try:
         host = urlsplit(address)
         allowed = host.scheme == "https" or (host.scheme == "http" and host.hostname == "127.0.0.1"
-                                              and host.port not in {None, 4783, 5173})
+                                              and host.port not in {None, 4793, 5183})
         if (allowed and host.hostname and not host.path and not host.query and not host.fragment
                 and host.username is None and host.password is None and KEY.fullmatch(access)):
             return address, access

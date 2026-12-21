@@ -6,9 +6,9 @@ export default defineConfig({
   plugins: [react()],
   base: './',
   server: {
-    host: '127.0.0.1', port: 5173, strictPort: true, headers: { 'Referrer-Policy': 'no-referrer' },
+    host: '127.0.0.1', port: 5183, strictPort: true, headers: { 'Referrer-Policy': 'no-referrer' },
   },
-  preview: { host: '127.0.0.1', port: 5173, strictPort: true },
+  preview: { host: '127.0.0.1', port: 5183, strictPort: true },
   build: { outDir: '../../dist', emptyOutDir: true },
   test: { root: fileURLToPath(new URL('.', import.meta.url)), include: ['tests/**/*.test.ts'] },
 });

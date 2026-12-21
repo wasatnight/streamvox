@@ -79,10 +79,10 @@ test('responsive layout, reduced motion and WCAG automated checks', async ({ pag
   await check();
 });
 
-test('Kokoro real audio from queue, pause and skip', async ({ page, request }) => {
+test('Piper real audio from queue, pause and skip', async ({ page, request }) => {
   test.setTimeout(85_000);
-  const status = await request.get('http://127.0.0.1:4783/v1/status', { headers: { 'X-StreamVox': 'local' } }).catch(() => null);
-  test.skip(!status?.ok() || !(await status.json()).installed, 'Kokoro is optional and must be installed for this test');
+  const status = await request.get('http://127.0.0.1:4793/v1/status', { headers: { 'X-StreamVox': 'local' } }).catch(() => null);
+  test.skip(!status?.ok() || !(await status.json()).installed, 'Piper is optional and must be installed for this test');
   await page.goto('/#studio');
   await expect(page.getByText('Voz disponible')).toBeVisible();
   await page.getByRole('textbox', { name: 'Mensaje de chat' }).fill('Hola, comunidad. Esta frase fue enviada al simulador de StreamVox para verificar el reproductor.');
@@ -123,9 +123,9 @@ test('audio mixer keeps independent gains and mute states at narrow widths', asy
 });
 
 test('voice selection stays separate from audible sample preparation', async ({ page }) => {
-  const server = 'http://127.0.0.1:4783/v1';
+  const server = 'http://127.0.0.1:4793/v1';
   const accessHeaders = {
-    'Access-Control-Allow-Origin': 'http://127.0.0.1:5173',
+    'Access-Control-Allow-Origin': 'http://127.0.0.1:5183',
     'Access-Control-Allow-Headers': 'Content-Type, X-StreamVox',
   };
   await page.route(server + '/**', route => {
@@ -133,6 +133,14 @@ test('voice selection stays separate from audible sample preparation', async ({ 
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: accessHeaders });
     if (url === server + '/status') return route.fulfill({
       headers: accessHeaders, json: { installed: true, downloading: false, received: 0, total: 1, error: null },
+    });
+    if (new URL(url).pathname === '/v1/voice-catalog') return route.fulfill({
+      headers: accessHeaders, json: [
+        { id: 'ef_dora', name: 'Dora', engine: 'piper', language: 'es', locale: 'es', installed: true, origin: '' },
+        { id: 'em_alex', name: 'Alex', engine: 'piper', language: 'es', locale: 'es', installed: true, origin: '' },
+        { id: 'em_santa', name: 'Santa', engine: 'piper', language: 'es', locale: 'es', installed: true, origin: '' },
+        { id: 'af_bella', name: 'Bella', engine: 'piper', language: 'en', locale: 'en', installed: true, origin: '' },
+      ],
     });
     return route.fulfill({ status: 503, headers: accessHeaders });
   });
@@ -166,7 +174,7 @@ test('voice selection stays separate from audible sample preparation', async ({ 
 });
 
 test('Piper takes the chosen voice from the library to the chat queue', async ({ page, request }) => {
-  const server = 'http://127.0.0.1:4783/v1';
+  const server = 'http://127.0.0.1:4793/v1';
   const headers = { 'X-StreamVox': 'local' };
   const status = await request.get(server + '/status', { headers }).catch(() => null);
   test.skip(!status?.ok() || !(await status.json()).piperAvailable, 'Piper is optional');

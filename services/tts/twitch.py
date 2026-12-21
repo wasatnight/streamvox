@@ -21,7 +21,7 @@ from websockets.exceptions import WebSocketException
 
 AUTH = "https://id.twitch.tv/oauth2/"
 API = "https://api.twitch.tv/helix/"
-REDIRECT = "http://localhost:4783/v1/twitch/callback"
+REDIRECT = "http://localhost:4793/v1/twitch/callback"
 SCOPE = "user:read:chat"
 SOCKET = "wss://eventsub.wss.twitch.tv/ws"
 router = APIRouter(prefix="/v1/twitch")

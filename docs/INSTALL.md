@@ -2,15 +2,13 @@
 
 Consulta los comandos del [README](../README.md). En PowerShell, usa dos terminales desde la raíz de StreamVox. En macOS o Linux, crea el entorno con `python3.12 -m venv .venv` y usa `.venv/bin/python` para los comandos de Python.
 
-Vite escucha solo en 127.0.0.1:5173 y el servicio TTS en 127.0.0.1:4783. Mantén ambas terminales abiertas para conservar la experiencia completa. Los archivos de modelo opcionales ocupan aproximadamente 142,3 MB y la descarga contacta con GitHub Releases. Transcurrida la instalación, la síntesis Kokoro se ejecuta en CPU sin enviar texto ni audio fuera del equipo.
+Vite escucha en 127.0.0.1:5183 y el servicio de voz en 127.0.0.1:4793. Mantén ambas terminales abiertas. Para configurar las cuentas, consulta el [tutorial de conexión](CONNECT.md).
 
 Si la biblioteca indica que el servicio de voz no está disponible, comprueba la segunda terminal y que el sitio se abrió con su URL local. La sección **Integraciones** muestra el estado de los motores. Web Speech necesita voces locales instaladas mediante las opciones de idioma y voz del sistema operativo. El listado y la reproducción dependen del navegador y del perfil del sistema.
 
 Para usar Piper, instala su dependencia opcional en el mismo entorno y reinicia el servicio. En **Biblioteca de voces**, filtra por **Piper**, elige un paquete y pulsa **Instalar voz**. Puedes filtrar por idioma o buscar una variante como `es-MX`. Las descargas individuales contactan con Hugging Face.
 
 ## Voces de personaje
-
-En **Biblioteca de voces → Voces de personaje**, las variantes de Kokoro reutilizan el modelo existente. Incluyen el duende bromista, la presentadora animada y el narrador de terror en español e inglés. El efecto se aplica al WAV antes de reproducirlo en Escritorio u OBS.
 
 Si tienes [eSpeak NG](https://github.com/espeak-ng/espeak-ng/releases) instalado, StreamVox detecta su ejecutable en el PATH o en su ubicación típica de Windows. Para una copia portable, configura `STREAMVOX_ESPEAK_PATH` con la ruta absoluta a `espeak-ng.exe` antes de iniciar el servicio. Así aparecen el robot retro, el susurro espectral y la voz monstruosa en ambos idiomas. Se utiliza como ejecutable externo.
 
@@ -55,7 +53,7 @@ En **APIs de voz**, pulsa **Cargar voces de Azure**. La biblioteca consulta el c
 
 ## Tauri en desarrollo
 
-Instala [los requisitos de Tauri 2](https://v2.tauri.app/start/prerequisites/) y arranca el servicio TTS. Si Vite ya está ejecutándose, detenlo para que Tauri pueda iniciar su propio proceso en el puerto 5173. Ejecuta `npm run desktop:dev`. El empaquetado está desactivado para esta fase.
+Instala [los requisitos de Tauri 2](https://v2.tauri.app/start/prerequisites/) y arranca el servicio TTS. Si Vite ya está ejecutándose, detenlo para que Tauri pueda iniciar su propio proceso en el puerto 5183. Ejecuta `npm run desktop:dev`. El empaquetado está desactivado para esta fase.
 
 ## Pruebas
 

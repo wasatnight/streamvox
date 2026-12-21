@@ -66,7 +66,7 @@ export function TwitchPanel() {
       </div>
       <details className="live-help"><summary>{t('Configurar la aplicación de Twitch', 'Configure your Twitch application')}</summary>
         <p>{t('En Twitch Developers, registra una aplicación de tipo público con esta URL de redirección y pega su ID de cliente.', 'In Twitch Developers, register a public application with this redirect URL and paste the client ID.')}</p>
-        <code>http://localhost:4783/v1/twitch/callback</code>
+        <code>http://localhost:4793/v1/twitch/callback</code>
       </details>
       {(error || connection?.error) && <p role="status" className="form-error">{errorText(error || connection?.error || '', t)}</p>}
     </form>

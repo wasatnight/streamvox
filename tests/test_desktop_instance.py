@@ -18,12 +18,12 @@ def test_instance_proves_ownership_and_only_accepts_local_idle_recovery(monkeypa
     busy = True
     owner = desktop_instance.Instance(server, lambda: busy)
     monkeypatch.setattr(desktop_instance, "instance", owner)
-    client = TestClient(streamvox.app, base_url="http://127.0.0.1:4783", headers={"X-StreamVox": "local"})
+    client = TestClient(streamvox.app, base_url="http://127.0.0.1:4793", headers={"X-StreamVox": "local"})
     challenge = "f" * 32
     proof = hmac.new(owner.token.encode(), f"{challenge}:development:0".encode(), sha256).hexdigest()
     path = "/v1/local-instance"
     assert client.get(path, params={"challenge": challenge}).text == proof
-    assert client.get(path, params={"challenge": challenge}, headers={"Origin": "http://127.0.0.1:5173"}).status_code == 404
+    assert client.get(path, params={"challenge": challenge}, headers={"Origin": "http://127.0.0.1:5183"}).status_code == 404
     assert client.post(path + "/shutdown").status_code == 404
     auth = {"X-StreamVox-Instance": owner.token}
     assert client.post(path + "/shutdown", headers=auth).status_code == 409

@@ -254,7 +254,7 @@ function Integrations() {
     <AudioMixer />
     <section className="panel rows-panel"><h2>{t('Estado local', 'Local status')}</h2>
       <dl className="data-list">
-        <div><dt>Kokoro</dt><dd>{modelStatus?.installed ? (modelStatus.fast?.installed ? 'FP32' : 'INT8') : modelStatus ? t('Servicio activo · modelo pendiente', 'Service online · model pending') : t('Servicio sin iniciar', 'Service offline')}</dd></div>
+        <div><dt>Piper</dt><dd>{modelStatus?.installed ? t('Voz local instalada', 'Local voice installed') : modelStatus ? t('Servicio activo · modelo pendiente', 'Service online · model pending') : t('Servicio sin iniciar', 'Service offline')}</dd></div>
         <div><dt>Piper</dt><dd>{modelStatus?.piperAvailable ? t('Motor disponible', 'Engine available') : t('Motor sin instalar', 'Engine unavailable')}</dd></div>
         <div><dt>Web Speech</dt><dd>{browser.length} {t('voces locales', 'local voices')}</dd></div>
         <div><dt>{t('Preparación hasta enviar a la salida', 'Preparation to output handoff')}</dt>

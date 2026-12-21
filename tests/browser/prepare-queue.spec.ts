@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
-const local = 'http://127.0.0.1:4783';
+const local = 'http://127.0.0.1:4793';
 const cors = {
-  'Access-Control-Allow-Origin': 'http://127.0.0.1:5173',
+  'Access-Control-Allow-Origin': 'http://127.0.0.1:5183',
   'Access-Control-Allow-Headers': 'Content-Type, X-StreamVox',
   'Access-Control-Allow-Methods': 'GET, POST, DELETE',
 };
@@ -41,6 +41,14 @@ async function setup(page: Page, speech: (event: Spoken) => Promise<Buffer | nul
     if (request.method() === 'OPTIONS') return route.fulfill({ headers: cors, status: 204 });
     if (url.pathname === '/v1/status') return route.fulfill({
       headers: cors, json: { installed: true, downloading: false, received: 0, total: 1, error: null },
+    });
+    if (url.pathname === '/v1/voice-catalog') return route.fulfill({
+      headers: cors, json: [
+        { id: 'ef_dora', name: 'Dora', engine: 'piper', language: 'es', locale: 'es', installed: true, origin: '' },
+        { id: 'em_alex', name: 'Alex', engine: 'piper', language: 'es', locale: 'es', installed: true, origin: '' },
+        { id: 'em_santa', name: 'Santa', engine: 'piper', language: 'es', locale: 'es', installed: true, origin: '' },
+        { id: 'af_bella', name: 'Bella', engine: 'piper', language: 'en', locale: 'en', installed: true, origin: '' },
+      ],
     });
     if (url.pathname === '/v1/speech') {
       const { text, voice } = request.postDataJSON();
@@ -142,4 +150,32 @@ test('drops a ready WAV if its queued message expires before playback', async ({
   await expect(page.getByRole('region', { name: 'Reproductor' }).getByText('En espera', { exact: true })).toBeVisible();
   expect(await studio.timings()).toHaveLength(1);
   expect(studio.sends).toHaveLength(2);
+});
+
+test('emergency mute holds the queue and invalidates audio prepared for a previous voice', async ({ page }) => {
+  const studio = await setup(page, async event => wave(event.text.startsWith('Primero') ? 4500 : 500));
+  await studio.publish('Primero se reproduce el mensaje con Dora.');
+  await studio.publish('Este mensaje esperará la nueva voz.');
+  await page.getByRole('checkbox', { name: 'Reproducción automática' }).check();
+  await expect.poll(() => studio.sends.some(item => item.prepared && item.voice === 'ef_dora')).toBe(true);
+
+  const mute = page.getByRole('button', { name: 'Silencio de emergencia' });
+  await mute.click();
+  await expect(mute).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('checkbox', { name: 'Reproducción automática' })).not.toBeChecked();
+  await expect(page.locator('.queue-list')).toContainText('Este mensaje esperará la nueva voz.');
+
+  await page.getByRole('link', { name: 'Biblioteca de voces' }).click();
+  const alex = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Alex', exact: true }) });
+  await alex.getByRole('button', { name: 'Usar voz' }).click();
+  await page.getByRole('link', { name: 'Panel de control' }).click();
+  await expect(page.getByRole('button', { name: 'Reproducir cola' })).toBeDisabled();
+  expect(await studio.timings()).toHaveLength(1);
+
+  await mute.click();
+  await page.getByRole('button', { name: 'Reproducir cola' }).click();
+  await expect.poll(async () => (await studio.timings()).length).toBe(2);
+  expect(studio.sends.at(-1)).toEqual({
+    text: 'Este mensaje esperará la nueva voz.', prepared: false, voice: 'em_alex',
+  });
 });

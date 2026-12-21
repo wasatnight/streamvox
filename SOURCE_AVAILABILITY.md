@@ -1,7 +1,8 @@
 # StreamVox by VoxTexto - Source Availability
 
-Version: 0.2.0-beta.7
-Status: Distribution compliance review in progress.
+Version: 0.2.0-beta.8 (Windows prerelease)
+The release provides the installer, editable StreamVox source, third-party corresponding source and SHA-256 checksums.
+https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.8
 
 ## StreamVox
 
@@ -19,8 +20,7 @@ License texts:
 - LICENSE-APACHE
 
 Third-party components retain their respective licenses.
-Corresponding source and third-party distribution
-obligations remain under review before public release.
+AVISOS-Y-FUENTES-beta.8.md documents source locations, notices and correspondence for the Windows installer.
 
 ## Piper TTS 1.9.0
 
@@ -38,59 +38,13 @@ Embedded eSpeak NG revision:
 Windows wheel SHA256:
 58f34a4fb6e95f9a114edde28c3bce238e241e867ccebae0ac56f760f2e6d0f8
 
-Complete corresponding source, patches and build
-configuration remain to be assembled and verified.
-
-## Phonemizer-fork 3.3.2
-
-License: GPL-3.0-or-later
-
-https://pypi.org/project/phonemizer-fork/3.3.2/#files
-
-Wheel SHA256:
-97305c76f4183b3825dae8f4c032265fe78c9946ce58c47d4b62161349264b74
-
-Source distribution SHA256:
-10e16e827d0443b087062e21b55e805c00989cf1343b2e81e734cae5f6c0cf69
-
-Source-to-wheel correspondence remains to be verified.
-
-## eSpeak NG Loader 0.2.4
-
-Loader license: MIT
-Copyright (c) 2025 thewh1teagle
-
-https://github.com/thewh1teagle/espeakng-loader
-
-Identified source revision:
-0ddc87adf77e5850d7eeb542ac8a87d421b64daa
-
-Referenced eSpeak NG revision:
-4870adfa25b1a32b4361592f1be8a40337c58d6c
-
-https://github.com/espeak-ng/espeak-ng/commit/4870adfa25b1a32b4361592f1be8a40337c58d6c
-
-Windows wheel SHA256:
-41f1e08ac9deda2efd1ea9de0b81dab9f5ae3c4b24284f76533d0a7b1dd7abd7
-
-License and build documentation preserved under:
-docs/licenses/espeakng-loader/
-
-Exact correspondence with the published Windows
-binary remains unconfirmed.
-
-## Kokoro ONNX 0.5.0
-
-License: MIT
-
-https://pypi.org/project/kokoro-onnx/0.5.0/
+The release supplement includes the official Piper source distribution, the pinned eSpeak NG source and the Windows build workflow. The Piper CMake recipe contains the patches applied to eSpeak NG.
 
 ## Voice models
 
 Individual model and dataset terms apply.
 
 See:
-docs/licenses/kokoro-voices.csv
 docs/licenses/piper-voices.csv
 docs/licenses/python-runtime.csv
 
@@ -100,7 +54,9 @@ The Windows installer downloads Python dependencies
 from their original distributors during setup of
 the runtime.
 
-Voice models are downloaded separately on demand.
+Piper voice models are downloaded separately on demand. The Windows runtime
+excludes Kokoro-ONNX, Phonemizer-fork and espeakng-loader 0.2.4.
+ElevenLabs synthesizes previews remotely under the user's account terms.
 
 This document records source provenance.
 It does not certify complete GPL compliance or

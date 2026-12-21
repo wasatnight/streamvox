@@ -17,11 +17,11 @@ test('prepares a saved stream profile and checks voice and alerts through OBS', 
     installed: true, stage: 'idle', error: null, device: 'cuda-graphs', warm: warmed, preparedVoices: warmed ? [voice.id] : [],
   });
   const headers = {
-    'Access-Control-Allow-Origin': 'http://127.0.0.1:5173',
+    'Access-Control-Allow-Origin': 'http://127.0.0.1:5183',
     'Access-Control-Allow-Headers': 'Content-Type, X-StreamVox',
     'Access-Control-Allow-Methods': 'GET, POST, DELETE',
   };
-  await page.route('http://127.0.0.1:4783/v1/**', route => {
+  await page.route('http://127.0.0.1:4793/v1/**', route => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (request.method() === 'OPTIONS') return route.fulfill({ headers, status: 204 });

@@ -74,7 +74,7 @@ def test_personal_voice_requires_consent_and_clean_clips_then_enters_catalog(tmp
     lab = VoiceLab(tmp_path / "lab")
     monkeypatch.setattr(streamvox, "voice_lab", lab)
     monkeypatch.setattr(lab, "installed", lambda: True)
-    client = TestClient(streamvox.app, base_url="http://127.0.0.1:4783", headers={"X-StreamVox": "local"})
+    client = TestClient(streamvox.app, base_url="http://127.0.0.1:4793", headers={"X-StreamVox": "local"})
     body = {"name": "Mi voz de prueba", "language": "es", "consent": True, "clips": [clip(.3)] * 3}
     assert client.post("/v1/voice-lab/profiles", json={**body, "consent": False}).status_code == 422
     quiet = client.post("/v1/voice-lab/profiles", json={**body, "clips": [clip(.3), clip(.002), clip(.3)]})

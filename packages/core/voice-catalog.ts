@@ -2,10 +2,10 @@ import type { EngineId, Voice } from '../types';
 import { localRequest, postLocal } from './local-api';
 
 export const engineName: Record<EngineId, string> = {
-  kokoro: 'Kokoro', browser: 'Web Speech', piper: 'Piper', 'api-local': 'API local', azure: 'Azure Speech',
-  personal: 'Voice Lab', character: 'Personajes',
+  browser: 'Web Speech', piper: 'Piper', 'api-local': 'API local', azure: 'Azure Speech',
+  elevenlabs: 'ElevenLabs', personal: 'Voice Lab', character: 'Personajes',
 };
-export const canUseInChat = (voice: Voice) => voice.engine !== 'azure' && !voice.previewOnly;
+export const canUseInChat = (voice: Voice) => voice.engine !== 'azure' && voice.engine !== 'elevenlabs' && !voice.previewOnly;
 export const supportsObs = (voice: Voice) => voice.engine !== 'browser' && voice.engine !== 'azure';
 
 export type LocalVoiceConfig = {

@@ -24,7 +24,7 @@ def audio(value):
 
 def test_prepared_audio_stays_inactive_and_a_late_stage_preserves_the_playing_clip(monkeypatch):
     monkeypatch.setattr(obs, "bridge", obs.Bridge())
-    client = TestClient(streamvox.app, base_url="http://127.0.0.1:4783", headers={"X-StreamVox": "local"})
+    client = TestClient(streamvox.app, base_url="http://127.0.0.1:4793", headers={"X-StreamVox": "local"})
     token = client.post("/v1/obs/link").json()["url"].split("#")[1]
     authorized = {"Authorization": "Bearer " + token}
     receiver = str(uuid4())
@@ -61,8 +61,8 @@ def test_preparation_limit_keeps_other_speculative_requests_out(monkeypatch):
         raise AssertionError("Rejected preparation reached the synthesizer")
 
     monkeypatch.setattr(streamvox, "synthesize", synthesize)
-    client = TestClient(streamvox.app, base_url="http://127.0.0.1:4783", headers={"X-StreamVox": "local"})
-    speech = {"text": "Siguiente mensaje", "voice": "ef_dora", "speed": 1, "engine": "kokoro"}
+    client = TestClient(streamvox.app, base_url="http://127.0.0.1:4793", headers={"X-StreamVox": "local"})
+    speech = {"text": "Siguiente mensaje", "voice": "ef_dora", "speed": 1, "engine": "piper"}
     assert client.post("/v1/speech?prefetch=true", json={**speech, "engine": "azure"}).status_code == 422
     with streamvox.prefetch_lock:
         response = client.post("/v1/speech?prefetch=true", json=speech)

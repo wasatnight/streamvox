@@ -21,7 +21,7 @@ export function useLocalEngines() {
       if (!alive) return;
       get().setModel(status);
       if (status) {
-        const revision = JSON.stringify([status.installed, status.fast?.installed,
+        const revision = JSON.stringify([status.installed, 
           status.piperJob?.id, status.piperJob?.downloading, status.piperJob?.error]);
         if (revision !== catalogRevision) {
           const catalog = await voiceCatalog.list().catch(() => null);
@@ -35,7 +35,7 @@ export function useLocalEngines() {
         useStudio.setState({ catalog: null });
         catalogRevision = '';
       }
-      timer = setTimeout(check, status?.downloading || status?.fast?.downloading || status?.piperJob?.downloading ? 500 : 2250);
+      timer = setTimeout(check, status?.downloading || status?.piperJob?.downloading ? 500 : 2250);
     };
     void check();
     const tick = setInterval(get().expire, 1000);

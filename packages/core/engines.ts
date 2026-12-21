@@ -2,18 +2,6 @@ import type { EngineId, Playback, PreparedSpeech, SpeechRequest, TTSEngine, Voic
 
 import { localRequest as request } from './local-api';
 import { overlayPlayback } from './obs';
-const origin = 'https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md';
-const catalog = [
-  ['ef_dora', 'Dora', 'es', 'es'], ['em_alex', 'Alex', 'es', 'es'], ['em_santa', 'Santa', 'es', 'es'],
-  ['af_bella', 'Bella', 'en', 'en-US'], ['am_michael', 'Michael', 'en', 'en-US'], ['bf_emma', 'Emma', 'en', 'en-GB'],
-] as const;
-
-export function kokoroVoices(installed: boolean): Voice[] {
-  return catalog.map(([id, name, language, locale]) => ({
-    id, name, language, locale, installed, engine: 'kokoro', license: 'Apache-2.0', origin, commercial: 'per-license',
-  }));
-}
-
 function localVoices() {
   return window.speechSynthesis?.getVoices().filter(voice => voice.localService && /^[a-z]{2,8}(?:-|$)/i.test(voice.lang)) ?? [];
 }
@@ -26,15 +14,14 @@ export function browserVoices(): Voice[] {
 
 export type ModelDownload = { downloading: boolean; received: number; total: number; error: string | null };
 export type ModelStatus = ModelDownload & {
-  installed: boolean; fast?: ModelDownload & { installed: boolean };
+  installed: boolean;
   piperAvailable?: boolean; piperJob?: ModelDownload & { id: string };
   azureConfigured?: boolean;
+  elevenlabsConfigured?: boolean;
 };
 export const model = {
   async status(): Promise<ModelStatus> { return (await request('/status')).json(); },
-  async install() { await request('/model', { method: 'POST' }); },
-  async remove() { await request('/model', { method: 'DELETE' }); },
-  async installFast() { await request('/model/fast', { method: 'POST' }); },
+
 };
 
 let context: AudioContext | undefined;
@@ -148,7 +135,7 @@ async function decodeSpeech(wav: ArrayBuffer, timing: PreparedSpeech['timing'], 
 }
 
 export function canPrepareSpeech(voice: Voice) {
-  return voice.engine === 'kokoro' || voice.engine === 'piper' || voice.engine === 'personal' || voice.engine === 'character';
+  return voice.engine === 'piper' || voice.engine === 'personal' || voice.engine === 'character';
 }
 
 export async function prepareSpeech(input: SynthesisRequest, signal: AbortSignal): Promise<PreparedSpeech> {
@@ -266,5 +253,5 @@ const localSpeech: TTSEngine = {
   },
 };
 export const engines: Record<EngineId, TTSEngine> = {
-  browser, kokoro: localSpeech, piper: localSpeech, 'api-local': localSpeech, azure: localSpeech, personal: localSpeech, character: localSpeech,
+  browser, piper: localSpeech, 'api-local': localSpeech, azure: localSpeech, elevenlabs: localSpeech, personal: localSpeech, character: localSpeech,
 };

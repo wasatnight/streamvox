@@ -1,8 +1,10 @@
 # Plataformas y salidas
 
+Consulta el [tutorial de ElevenLabs, TikFinity, Twitch y Kick](CONNECT.md) para preparar una cuenta desde cero.
+
 ## Conectar Twitch
 
-1. Abre [Twitch Developers](https://dev.twitch.tv/console/apps) y registra una aplicación de tipo **Público**. Registra exactamente `http://localhost:4783/v1/twitch/callback` como URL de redirección.
+1. Abre [Twitch Developers](https://dev.twitch.tv/console/apps) y registra una aplicación de tipo **Público**. Registra exactamente `http://localhost:4793/v1/twitch/callback` como URL de redirección.
 2. En StreamVox, abre **Integraciones → Twitch**, pega el **ID de cliente** y selecciona el idioma de lectura. Puedes dejar el canal vacío para usar el de la cuenta que vas a autorizar.
 3. Pulsa **Preparar conexión** y luego **Autorizar en Twitch**. Completa el permiso y vuelve al estudio. El estado pasa a **Conectado** después de registrar la suscripción EventSub.
 4. Envía un mensaje desde tu canal y confirma que aparece en el estudio. Para comprobar la moderación, envía otro que coincida con una regla y revisa el motivo mostrado. Selecciona **Reproducir cola** o activa la reproducción automática.
@@ -44,7 +46,7 @@ El modo inicial usa CPU y FP32. Para probar CUDA FP32, configura `STREAMVOX_VOIC
 3. Selecciona la salida en StreamVox con el reproductor detenido.
    - **Escritorio** reproduce la voz en la salida de tu sistema. La fuente de OBS recibe la presentación, y OBS puede captar el audio a través de su captura de escritorio.
    - **OBS** entrega el audio a la fuente de navegador. Activa **Controlar audio mediante OBS** para usar su mezclador. Si capturas el audio del escritorio también, deja la monitorización de esta fuente desactivada para evitar un retorno por el escritorio.
-4. En la barra del reproductor, mueve el nivel de salida y observa el medidor. El control guarda un ajuste distinto para Escritorio y OBS. Con Kokoro puedes amplificar hasta +12 dB antes del limitador. El medidor muestra el pico digital en dBFS. Con Web Speech se aplica la atenuación a la siguiente locución y el motor no entrega una señal para medir.
+4. En la barra del reproductor, mueve el nivel de salida y observa el medidor. El control guarda un ajuste distinto para Escritorio y OBS. Con los motores que entregan WAV puedes amplificar hasta +12 dB antes del limitador. El medidor muestra el pico digital en dBFS. Con Web Speech se aplica la atenuación a la siguiente locución y el motor no entrega una señal para medir.
 5. Si OBS bloquea el primer audio, abre **Interactuar** en la fuente, pulsa **Activar audio** y vuelve a reproducir el mensaje.
 
 Puedes generar una URL de **Solo audio** que mantiene la señal y oculta el recuadro. La URL sirve para una fuente activa al mismo tiempo y se conserva al reiniciar el servicio. Si la compartiste, pulsa **Renovar URL** y reemplázala en OBS. La onda muestra la señal de la locución y el texto completo aparece mientras se reproduce. [Fuente de navegador de OBS](https://obsproject.com/kb/browser-source)
@@ -65,4 +67,4 @@ StreamVox lee la [API local documentada por TikFinity](https://tikfinity.zerody.
 
 Las alertas de regalos se muestran al cerrar una racha y usan la cantidad final. La fuente puede reproducir un sonido de alerta mientras sigue leyendo el chat. Las alertas funcionan con los regalos nativos que recibe TikFinity. Los pagos de servicios externos requieren su propio conector.
 
-El [catálogo público de TikTok](https://developers.tiktok.com/) y la [lista pública de eventos](https://developers.tiktok.com/docs/en/webhooks-events) revisados no documentan una suscripción general a comentarios LIVE. [TikTokLive](https://github.com/isaackogan/TikTokLive) y [TikTok-Live-Connector](https://github.com/zerodytrash/TikTok-Live-Connector) documentan clientes de terceros para el servicio interno de TikTok. StreamVox consume la interfaz local de TikFinity. La prueba con un directo real queda pendiente.
+El [catálogo público de TikTok](https://developers.tiktok.com/) y la [lista pública de eventos](https://developers.tiktok.com/docs/en/webhooks-events) revisados no documentan una suscripción general a comentarios LIVE. [TikTokLive](https://github.com/isaackogan/TikTokLive) y [TikTok-Live-Connector](https://github.com/zerodytrash/TikTok-Live-Connector) documentan clientes de terceros para el servicio interno de TikTok. StreamVox consume la interfaz local de TikFinity. El primer comentario de un directo confirma que llegan los eventos.

@@ -2,9 +2,9 @@ import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 test('Twitch, Kick and opt-in TikTok LIVE share the queue with independent connections', async ({ page }, testInfo) => {
-  const endpoint = 'http://127.0.0.1:4783/v1/';
+  const endpoint = 'http://127.0.0.1:4793/v1/';
   const headers = {
-    'Access-Control-Allow-Origin': 'http://127.0.0.1:5173',
+    'Access-Control-Allow-Origin': 'http://127.0.0.1:5183',
     'Access-Control-Allow-Headers': 'Content-Type, X-StreamVox',
     'Access-Control-Allow-Methods': 'GET, POST, DELETE',
   };

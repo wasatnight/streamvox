@@ -16,7 +16,7 @@ def test_alerts_deliver_follow_and_completed_streak_once_with_private_media(tmp_
     settings = tiktok_alerts.Alerts(tmp_path)
     monkeypatch.setattr(tiktok_alerts, "alerts", settings)
     monkeypatch.setattr(obs, "bridge", obs.Bridge())
-    client = TestClient(streamvox.app, base_url="http://127.0.0.1:4783", headers={"X-StreamVox": "local"})
+    client = TestClient(streamvox.app, base_url="http://127.0.0.1:4793", headers={"X-StreamVox": "local"})
     base = "/v1/tiktok/alerts"
     assert not client.get(base).json()["follow"]["enabled"]
     assert client.post(base + "/follow", json={"enabled": True, "text": "Follow de {usuario}"}).status_code == 200

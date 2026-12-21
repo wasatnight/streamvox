@@ -15,18 +15,18 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-[assembly: AssemblyTitle("StreamVox by VoxTexto")]
-[assembly: AssemblyProduct("StreamVox by VoxTexto")]
+[assembly: AssemblyTitle("StreamVox by VoxTexto - Beta de prueba")]
+[assembly: AssemblyProduct("StreamVox by VoxTexto - Beta de prueba")]
 [assembly: AssemblyCompany("VoxTexto")]
-[assembly: AssemblyVersion("0.2.0.7")]
-[assembly: AssemblyFileVersion("0.2.0.7")]
-[assembly: AssemblyInformationalVersion("0.2.0-beta.7")]
+[assembly: AssemblyVersion("0.2.0.8")]
+[assembly: AssemblyFileVersion("0.2.0.8")]
+[assembly: AssemblyInformationalVersion("0.2.0-beta.8")]
 
 internal sealed class Studio : Form
 {
     private const string Address = LocalService.Address;
-    private const string InstanceName = @"Local\StreamVox-by-VoxTexto";
-    private const string WindowTitle = "StreamVox by VoxTexto";
+    private const string InstanceName = @"Local\StreamVox-VoicePreview";
+    private const string WindowTitle = "StreamVox by VoxTexto - Beta de prueba";
     private const string StartupLog = "desktop-startup.log";
     private const string ServiceLog = "launcher.log";
     private const int DwmCaptionColor = 35;
@@ -101,7 +101,7 @@ internal sealed class Studio : Form
 
     private static bool FocusLegacyWindow()
     {
-        foreach (var candidate in Process.GetProcessesByName("StreamVox"))
+        foreach (var candidate in Process.GetProcessesByName("StreamVoxPreview"))
         {
             using (candidate)
             {
@@ -120,7 +120,7 @@ internal sealed class Studio : Form
         return false;
     }
 
-    public Studio() : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StreamVox")) { }
+    public Studio() : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StreamVox-VoicePreview")) { }
 
     internal Studio(string dataDirectory)
     {
@@ -390,14 +390,14 @@ internal sealed class Studio : Form
             ShowPortConflict(existing, result == HttpStatusCode.Conflict
                 ? Copy("El estudio de desarrollo tiene una conexión o un trabajo en curso. Detén esa actividad y reintenta.",
                     "The development studio has an active connection or job. Stop that activity and retry.")
-                : Copy("El servicio anterior todavía no liberó el puerto 4783. Espera un momento y reintenta.",
-                    "The previous service has not released port 4783 yet. Wait a moment and retry."));
+                : Copy("El servicio anterior todavía no liberó el puerto 4793. Espera un momento y reintenta.",
+                    "The previous service has not released port 4793 yet. Wait a moment and retry."));
             return false;
         }
         if (LocalService.PortAvailable()) return true;
         ShowPortConflict(existing, existing == null
-            ? Copy("Otra aplicación o una versión anterior sin verificación usa el puerto 4783. Ciérrala desde su ventana y pulsa Reintentar. StreamVox necesita ese puerto para conservar los enlaces de OBS y Twitch.",
-                "Another app or an older unverified version is using port 4783. Close it from its window and select Retry. StreamVox keeps this port for OBS and Twitch links.")
+            ? Copy("Otra aplicación o una versión anterior sin verificación usa el puerto 4793. Ciérrala desde su ventana y pulsa Reintentar. StreamVox necesita ese puerto para conservar los enlaces de OBS y Twitch.",
+                "Another app or an older unverified version is using port 4793. Close it from its window and select Retry. StreamVox keeps this port for OBS and Twitch links.")
             : existing.Development
                 ? Copy("El estudio de desarrollo de StreamVox está abierto. Puedes cerrar su servicio local desde aquí y continuar.",
                     "The StreamVox development studio is open. You can close its local service here and continue.")
@@ -408,10 +408,10 @@ internal sealed class Studio : Form
 
     private void ShowPortConflict(LocalService existing, string detail)
     {
-        WriteLog(existing == null ? "Port 4783 occupied by an unverified process." :
-            existing.Development ? "Port 4783 occupied by the verified development service." :
-            "Port 4783 occupied by a verified desktop service.");
-        heading.Text = Copy("El puerto 4783 está ocupado", "Port 4783 is in use");
+        WriteLog(existing == null ? "Port 4793 occupied by an unverified process." :
+            existing.Development ? "Port 4793 occupied by the verified development service." :
+            "Port 4793 occupied by a verified desktop service.");
+        heading.Text = Copy("El puerto 4793 está ocupado", "Port 4793 is in use");
         message.Text = detail;
         recover.Visible = existing != null && existing.Development;
         retry.Visible = logs.Visible = true;

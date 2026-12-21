@@ -88,7 +88,7 @@ class Bridge:
                 self.receiver = self.playback = None
                 self.clips.clear()
                 self.receiver_until = self.playback_until = 0.0
-            return "http://127.0.0.1:4783/obs#" + self.token
+            return "http://127.0.0.1:4793/obs#" + self.token
 
     def authenticate(self, request):
         given = request.headers.get("Authorization", "")

@@ -108,7 +108,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     model_id, default_port = MODELS[args.engine]
     port = args.port or default_port
-    if not 1024 <= port <= 65535 or port in {4783, 5173}:
-        parser.error("Choose an unused port other than 4783 or 5173.")
+    if not 1024 <= port <= 65535 or port in {4793, 5183}:
+        parser.error("Choose an unused port other than 4793 or 5183.")
     generate = load_engine(args.engine, model_id, args.device, args.weights)
     uvicorn.run(create_app(generate, port, model_id), host="127.0.0.1", port=port, access_log=False)

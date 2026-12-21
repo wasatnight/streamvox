@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('clear tests stops the simulator and preserves real chat, queue and TikTok activity', async ({ page }) => {
   const headers = {
-    'Access-Control-Allow-Origin': 'http://127.0.0.1:5173',
+    'Access-Control-Allow-Origin': 'http://127.0.0.1:5183',
     'Access-Control-Allow-Headers': 'Content-Type, X-StreamVox',
     'Access-Control-Allow-Methods': 'GET, POST, DELETE',
   };
@@ -15,7 +15,7 @@ test('clear tests stops the simulator and preserves real chat, queue and TikTok 
     id, source: 'tiktok', platform: 'tiktok', channel: 'qa-room', user, text,
     roles: ['viewer'], language: 'es', date: Date.now(), metadata: { event: kind },
   });
-  await page.route('http://127.0.0.1:4783/v1/**', route => {
+  await page.route('http://127.0.0.1:4793/v1/**', route => {
     const request = route.request();
     const url = new URL(request.url());
     if (request.method() === 'OPTIONS') return route.fulfill({ headers, status: 204 });

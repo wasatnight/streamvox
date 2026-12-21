@@ -1,4 +1,4 @@
-const endpoint = 'http://127.0.0.1:4783/v1';
+const endpoint = 'http://127.0.0.1:4793/v1';
 
 export async function localRequest(path: string, init?: RequestInit) {
   const headers = new Headers(init?.headers);

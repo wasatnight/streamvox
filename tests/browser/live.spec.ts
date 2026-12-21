@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-const endpoint = 'http://127.0.0.1:4783';
+const endpoint = 'http://127.0.0.1:4793';
 const headers = { 'X-StreamVox': 'local' };
 test.use({ trace: 'off', launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] } });
 
@@ -39,7 +39,7 @@ test.describe('OBS browser audio output', () => {
   test('prepares the next OBS message while the first plays and stages it only when its turn starts', async ({ page, context, request }) => {
     test.setTimeout(100_000);
     const service = await request.get(endpoint + '/v1/status', { headers }).catch(() => null);
-    test.skip(!service?.ok() || !(await service.json()).installed, 'Install local Kokoro to test prepared OBS playback');
+    test.skip(!service?.ok() || !(await service.json()).installed, 'Install local Piper to test prepared OBS playback');
     const obsStatus = await request.get(endpoint + '/v1/obs/status', { headers });
     test.skip(!obsStatus.ok() || (await obsStatus.json()).attached, 'An operator already has an OBS source');
     await page.goto('/#studio/integrations');
@@ -85,10 +85,10 @@ test.describe('OBS browser audio output', () => {
     }
   });
 
-  test('sends Kokoro once, reports the real audio peak and remembers independent levels', async ({ page, context, request }) => {
+  test('sends Piper once, reports the real audio peak and remembers independent levels', async ({ page, context, request }) => {
     test.setTimeout(110_000);
     const response = await request.get(endpoint + '/v1/status', { headers }).catch(() => null);
-    test.skip(!response?.ok() || !(await response.json()).installed, 'Install local Kokoro to check browser source audio');
+    test.skip(!response?.ok() || !(await response.json()).installed, 'Install local Piper to check browser source audio');
     const sourceStatus = await request.get(endpoint + '/v1/obs/status', { headers });
     test.skip(!sourceStatus.ok() || (await sourceStatus.json()).attached, 'An operator already has an OBS source');
 

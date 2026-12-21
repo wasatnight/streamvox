@@ -4,7 +4,7 @@ import { Simulator } from '../../../packages/connectors';
 import type { SimulatorMode } from '../../../packages/connectors';
 import { announceAuthor, defaultRules, enqueue, fresh, Moderator } from '../../../packages/core/moderation';
 import type { QueueItem, Reason, Rules } from '../../../packages/core/moderation';
-import { browserVoices, canPrepareSpeech, engines, kokoroVoices, prepareSpeech, unlockAudio } from '../../../packages/core/engines';
+import { browserVoices, canPrepareSpeech, engines, prepareSpeech, unlockAudio } from '../../../packages/core/engines';
 import type { ModelStatus } from '../../../packages/core/engines';
 import { findVoice, selectVoice, VoiceRotation, voiceKey } from '../../../packages/core/voice-routing';
 import type { VoiceMode, VoiceRoute } from '../../../packages/core/voice-routing';
@@ -74,7 +74,7 @@ function queueSelection(state: Store, item: QueueItem, previous?: QueueSelection
   const routes = state.routes.filter(route => route.language === language);
   const fallback = state.voiceIds[language];
   const key = JSON.stringify([item.message.id, text, state.speed, state.output, state.expiry, state.voiceMode,
-    fallback, routes, state.modelStatus?.fast?.installed, candidates.map(voice => [voiceKey(voice), voice.speakerCount])]);
+    fallback, routes, candidates.map(voice => [voiceKey(voice), voice.speakerCount])]);
   if (previous?.key === key) return previous;
 
   let reserved: ReturnType<VoiceRotation['reserve']>;
@@ -125,7 +125,6 @@ export const useStudio = create<Store>()(persist((set, get, api) => {
       state.expiry !== previous.expiry || state.readUserName !== previous.readUserName || state.rules.words !== previous.rules.words ||
       state.voiceIds !== previous.voiceIds || state.routes !== previous.routes || state.voiceMode !== previous.voiceMode ||
       state.catalog !== previous.catalog || state.browser !== previous.browser || state.modelStatus?.installed !== previous.modelStatus?.installed ||
-      state.modelStatus?.fast?.installed !== previous.modelStatus?.fast?.installed ||
       state.obs?.attached !== previous.obs?.attached) reconcilePreparation(state);
   });
 
@@ -146,8 +145,11 @@ export const useStudio = create<Store>()(persist((set, get, api) => {
     if (voice?.engine === 'azure' && (!track.sample || state.output !== 'desktop')) {
       set({ error: 'azure_samples_only' }); return;
     }
+    if (voice?.engine === 'elevenlabs' && (!track.sample || selection)) {
+      set({ error: 'elevenlabs_samples_only' }); return;
+    }
     if (!voice?.installed || (state.output === 'obs' && !supportsObs(voice))) {
-      set({ error: state.output === 'obs' ? 'obs_kokoro' : 'no_voice', auto: false }); return;
+      set({ error: state.output === 'obs' ? 'obs_voice_required' : 'no_voice', auto: false }); return;
     }
     const session: Session = { abort: new AbortController(), output: state.output, queued: Boolean(selection), waiting: prefetched };
     active = session;
@@ -170,7 +172,7 @@ export const useStudio = create<Store>()(persist((set, get, api) => {
         const current = queueSelection(state, selection.item, selection);
         if (prefetched.abort.signal.aborted || current !== selection) prepared = undefined;
         selection = current;
-        if (!selection.voice) throw Error(state.output === 'obs' ? 'obs_kokoro' : 'no_voice');
+        if (!selection.voice) throw Error(state.output === 'obs' ? 'obs_voice_required' : 'no_voice');
         voice = selection.voice;
         track = queueTrack(selection.item, state, voice);
         session.output = state.output;
@@ -246,7 +248,7 @@ export const useStudio = create<Store>()(persist((set, get, api) => {
     const state = get();
     const selection = queueSelection(state, item, preparation?.selection);
     if (!selection.voice) {
-      set({ error: state.output === 'obs' ? 'obs_kokoro' : 'no_voice', auto: false });
+      set({ error: state.output === 'obs' ? 'obs_voice_required' : 'no_voice', auto: false });
       return;
     }
     const prefetched = preparation?.selection === selection ? preparation : undefined;
@@ -387,7 +389,7 @@ export const useStudio = create<Store>()(persist((set, get, api) => {
 export const keyFor = voiceKey;
 
 export function currentVoices(state: Pick<Store, 'catalog' | 'browser' | 'modelStatus'>) {
-  return [...(state.catalog ?? kokoroVoices(Boolean(state.modelStatus?.installed))), ...state.browser];
+  return [...(state.catalog ?? []), ...state.browser];
 }
 
 export function chatLanguages(state: Pick<Store, 'catalog' | 'browser' | 'modelStatus'>, selected: string) {

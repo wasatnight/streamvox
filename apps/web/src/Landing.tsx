@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { ArrowDown, AudioLines, Cpu, Github, Headphones, MessageCircle, Pause, Play, Radio, ShieldCheck, Square } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Brand, LiquidArt } from '../../../packages/ui/Brand';
-import { kokoroVoices } from '../../../packages/core/engines';
 import { sample, useCopy } from './i18n';
 import { useStudio } from './store';
 import { Locale, Player, StudioLink } from './Shared';
@@ -13,8 +12,8 @@ export function Landing() {
   const [paused, setPaused] = useState(false);
   const [text, setText] = useState<string | null>(null);
   const reduced = useReducedMotion();
-  const voices = [...kokoroVoices(Boolean(s.modelStatus?.installed)), ...s.browser];
-  const quickVoices = voices.filter(voice => voice.engine === 'kokoro').filter(voice => ['ef_dora', 'af_bella'].includes(voice.id));
+  const quickVoices = (s.catalog ?? []).filter(voice => voice.engine === 'piper' && ['es', 'en'].includes(voice.language))
+    .sort((a, b) => Number(b.installed) - Number(a.installed)).slice(0, 2);
   const ownText = text ?? sample(s.language);
   return <>
     <header className="site-header wrap">
@@ -61,10 +60,10 @@ export function Landing() {
       </section>
       <section id="voices" className="landing-voices">
         <div className="section-intro"><h2>{t('Voces en español e inglés', 'Voices in Spanish and English')}</h2>
-          <p>{t('La biblioteca combina Kokoro con las voces locales que ofrece tu navegador.', 'The library combines Kokoro with the local voices exposed by your browser.')}</p></div>
+          <p>{t('La biblioteca combina Piper, las voces locales del navegador y muestras manuales de ElevenLabs.', 'The library includes Piper, local browser voices, and manual ElevenLabs previews.')}</p></div>
         {quickVoices.map(voice => <div key={voice.id} className="landing-voice">
           <span className="track-icon"><AudioLines size={21} /></span><div><strong>{voice.name}</strong>
-            <small>Kokoro · {voice.locale} · {voice.installed ? t('Instalada', 'Installed') : t('Modelo opcional', 'Optional model')}</small></div>
+            <small>Piper · {voice.locale} · {voice.installed ? t('Instalada', 'Installed') : t('Modelo opcional', 'Optional model')}</small></div>
           {voice.installed ? s.track?.voice?.id === voice.id && s.track?.title === voice.name ?
             <button className="icon" aria-label={t('Detener muestra ', 'Stop sample ') + voice.name} title={s.state === 'loading' ? t('Sintetizando…', 'Synthesizing…') : t('Detener muestra', 'Stop sample')} onClick={s.skip}><Square size={17} /></button> :
             <button className="icon" disabled={s.state !== 'idle'} aria-label={t('Escuchar ', 'Listen to ') + voice.name} onClick={() => s.preview({ title: voice.name, text: sample(voice.language), language: voice.language, voice, sample: true })}><Play size={17} /></button>
@@ -72,7 +71,7 @@ export function Landing() {
         </div>)}
       </section>
       <section className="privacy-section" id="privacy">
-        <div><Cpu size={26} /><h2>{t('Tu voz se genera aquí', 'Speech is generated here')}</h2><p>{t('Kokoro sintetiza en tu equipo después de instalar el modelo opcional. Las voces del navegador se limitan a las que declaran procesamiento local.', 'Kokoro runs on your device after the optional model is installed. Browser voices are limited to those that declare local processing.')}</p></div>
+        <div><Cpu size={26} /><h2>{t('Tu voz se genera aquí', 'Speech is generated here')}</h2><p>{t('Piper sintetiza en tu equipo después de instalar una voz. Las voces del navegador se limitan a las que declaran procesamiento local.', 'Piper runs on your device after you install a voice. Browser voices are limited to those that declare local processing.')}</p></div>
         <div><ShieldCheck size={26} /><h2>{t('Tu chat queda en sesión', 'Your chat stays in the session')}</h2><p>{t('Los filtros se aplican antes de generar audio. Se guardan tus preferencias. El historial y la cola se descartan al recargar.', 'Filters run before generating audio. Your preferences are saved. History and queue are discarded on reload.')}</p></div>
         <div><Github size={26} /><h2>{t('Código Apache-2.0', 'Apache-2.0 code')}</h2><p>{t('El código local se entrega con licencia abierta y documentación para revisar cómo funciona.', 'The local code ships with an open license and documentation so you can review how it works.')}</p></div>
       </section>

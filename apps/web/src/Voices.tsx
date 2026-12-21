@@ -7,6 +7,7 @@ import { VoiceRouting } from './VoiceRouting';
 import { displayLanguage, errorText, sample, useCopy } from './i18n';
 import { currentVoices, keyFor, refreshVoiceCatalog, useStudio } from './store';
 import { PageTitle } from './Shared';
+import { ElevenLabsPanel } from './ElevenLabsPanel';
 import { VoiceApisPanel } from './VoiceApisPanel';
 
 export function useVoices() {
@@ -46,7 +47,7 @@ export function Library() {
         ? t('El chat alterna las voces compatibles con el idioma y la salida.', 'Chat rotates voices compatible with its language and output.')
         : t('El chat usa la voz seleccionada para cada idioma.', 'Chat uses the selected voice for each language.')}</span>
     </div>
-    <ModelPanel />
+    <ElevenLabsPanel />
     <VoiceApisPanel showAzure={() => showEngine('azure')} showCharacters={() => showEngine('character')} />
     <div className="filters">
       <label className="search"><Search size={18} /><input value={term} onChange={event => { setTerm(event.target.value); setVisible(pageSize); }} placeholder={t('Buscar una voz', 'Find a voice')} aria-label={t('Buscar una voz', 'Find a voice')} /></label>
@@ -146,40 +147,6 @@ function VoiceRow({ voice }: { voice: Voice }) {
         s.state === 'paused' ? t('Muestra en pausa', 'Sample paused') : t('Reproduciendo muestra', 'Playing sample')}</small>}
     </div>
   </article>;
-}
-
-function ModelPanel() {
-  const t = useCopy();
-  const { modelStatus: status, setModel, engineId } = useStudio();
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState('');
-  const run = async (action: () => Promise<void>) => {
-    setPending(true);
-    setError('');
-    try {
-      await action();
-      setModel(await model.status());
-      await refreshVoiceCatalog();
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'request_failed');
-    } finally { setPending(false); }
-  };
-  const transfer = status?.downloading ? status : status?.fast?.downloading ? status.fast : null;
-  return <section className="panel model-panel" aria-labelledby="model-title">
-    <div className="model-info"><span className="track-icon"><AudioLines size={23} /></span><div><h2 id="model-title">Kokoro 82M</h2>
-      <p>{status?.fast?.installed ? t('FP32 · modo rápido en CPU', 'FP32 · fast CPU mode') : t('INT8 · síntesis local en CPU', 'INT8 · local CPU synthesis')}</p>
-      <small>{!status ? t('Inicia el servicio de voz local para administrar el modelo.', 'Start the local voice service to manage the model.') :
-        transfer ? t('Descargando y verificando…', 'Downloading and verifying…') :
-        status.installed ? t('Modelo disponible', 'Model available') : t('Listo para instalar', 'Ready to install')}</small></div></div>
-    {status && (transfer ? <progress value={transfer.received} max={transfer.total} aria-label={t('Descarga del modelo', 'Model download')} /> :
-      <div className="voice-engine-actions">
-        {status.installed && !status.fast?.installed && status.fast && <button className="button secondary" disabled={pending || engineId === 'kokoro'} onClick={() => void run(model.installFast)}>
-          <Download size={17} />{t('Instalar FP32 rápido', 'Install fast FP32')} · {fileSize(status.fast.total)}</button>}
-        <button className={'button ' + (status.installed ? 'secondary' : 'primary')} disabled={pending || engineId === 'kokoro'} onClick={() => void run(status.installed ? model.remove : model.install)}>
-          {status.installed ? <Trash2 size={17} /> : <Download size={17} />}{status.installed ? t('Eliminar modelo', 'Remove model') : t('Instalar modelo', 'Install model')}</button>
-      </div>)}
-    {(error || status?.error || status?.fast?.error) && <p className="form-error" role="status">{errorText(error || status?.error || status?.fast?.error || '', t)}</p>}
-  </section>;
 }
 
 export function VoiceStudio() {

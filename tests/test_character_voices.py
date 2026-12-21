@@ -22,22 +22,14 @@ def samples(result):
         return wav.getframerate(), np.frombuffer(wav.readframes(wav.getnframes()), dtype="<i2")
 
 
-def test_character_presets_map_to_real_voices_and_keep_peaks_below_clipping(monkeypatch):
+def test_character_presets_require_independent_espeak(monkeypatch):
     monkeypatch.setattr(characters, "espeak_executable", lambda: None)
-    voices = characters.catalog(True)
-    assert len(voices) == 12
-    assert sum(voice["installed"] for voice in voices) == 6
-    assert all(base in streamvox.VOICES for base, _ in characters.KOKORO_CHARACTERS.values())
-    source = characters.encode_wave(np.sin(np.linspace(0, 25, 2400)), 24000)
-    monkeypatch.setattr(streamvox, "kokoro_wave", lambda payload: source)
-    durations = []
-    for choice in ["goblin-es", "cartoon-es", "horror-es"]:
-        result = streamvox.synthesize(streamvox.Synthesis(text="Hola, comunidad.", voice=choice, speed=1, engine="character"))
-        rate, signed = samples(result.body)
-        assert rate == 24000
-        assert 1000 < np.max(np.abs(signed)) <= .70 * 32767
-        durations.append(signed.size)
-    assert durations[0] < durations[1] < 2400 < durations[2]
+    voices = characters.catalog()
+    assert len(voices) == 6
+    assert all(not voice["installed"] and voice["provider"] == "eSpeak NG" for voice in voices)
+
+    monkeypatch.setattr(characters, "espeak_executable", lambda: "espeak-ng")
+    assert all(voice["installed"] for voice in characters.catalog())
 
 
 @pytest.mark.parametrize("provider", ("qwen", "chatterbox", "voxcpm"))

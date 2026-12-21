@@ -59,13 +59,24 @@ const issues: Record<string, [string, string]> = {
   voice_api_offline: ['La API de voz no respondió. Comprueba su servidor.', 'The voice API did not respond. Check its server.'],
   voice_api_response: ['La API de voz devolvió una respuesta incompatible.', 'The voice API returned an incompatible response.'],
   voice_api_credentials: ['Comprueba la clave configurada y el acceso al proveedor de voz.', 'Check the configured key and access to the voice provider.'],
+  elevenlabs_key: ['ElevenLabs rechazó la clave. Comprueba que siga activa y vuelve a conectarla.', 'ElevenLabs rejected the API key. Check that it is active and reconnect.'],
+  elevenlabs_tts_permission: ['ElevenLabs no autorizó la muestra. Revisa Text to Speech → Access en tu clave.', 'ElevenLabs did not authorize the preview. Check Text to Speech → Access on your key.'],
+  elevenlabs_voice_read: ['ElevenLabs no autorizó el catálogo. Revisa Voices → Read o Write en tu clave.', 'ElevenLabs did not authorize catalog access. Check Voices → Read or Write on your key.'],
+  elevenlabs_balance_permission: ['Activa User → Access en tu clave de ElevenLabs para consultar el saldo.', 'Enable User → Access on your ElevenLabs key to check your balance.'],
+  elevenlabs_balance_unavailable: ['ElevenLabs no devolvió el saldo. Puedes consultarlo en tu cuenta.', 'ElevenLabs did not return a balance. You can check it in your account.'],
+  elevenlabs_credits: ['ElevenLabs indicó que faltan créditos. Revisa el saldo y el límite de tu clave.', 'ElevenLabs reported insufficient credits. Check your balance and the key’s credit limit.'],
+  elevenlabs_plan: ['Tu plan de ElevenLabs no permite reproducir esta voz. Prueba otra voz de la lista.', 'Your ElevenLabs plan does not allow this voice. Try another voice from the list.'],
+  elevenlabs_voice_unavailable: ['ElevenLabs no dio acceso a esa voz. Actualiza el catálogo o prueba otra.', 'ElevenLabs did not grant access to that voice. Refresh the catalog or try another.'],
+  elevenlabs_audio_format: ['ElevenLabs rechazó el formato de audio de la muestra.', 'ElevenLabs rejected the sample audio format.'],
+  elevenlabs_model: ['ElevenLabs indicó que el modelo de voz no está disponible.', 'ElevenLabs reported that the speech model is unavailable.'],
   voice_api_limit: ['Quita una voz de API local antes de agregar otra.', 'Remove a local API voice before adding another.'],
   voice_api_quota: ['El proveedor indicó que se alcanzó un límite de uso.', 'The provider reported a usage limit.'],
   character_language: ['Las voces de personaje por API aceptan español e inglés.', 'Character API voices support Spanish and English.'],
   espeak_missing: ['Instala eSpeak NG o configura su ejecutable en el servicio local.', 'Install eSpeak NG or configure its executable in the local service.'],
   azure_samples_only: ['Azure solo reproduce muestras manuales en la salida Escritorio.', 'Azure only plays manual samples through Desktop output.'],
   obs_unavailable: ['Conecta la fuente de navegador en OBS o selecciona Escritorio.', 'Connect the OBS Browser Source or switch to Desktop.'],
-  obs_kokoro: ['La salida hacia OBS necesita una voz de un motor local compatible.', 'OBS output requires an installed compatible local voice.'],
+  elevenlabs_samples_only: ['ElevenLabs solo admite muestras manuales en esta beta.', 'ElevenLabs supports manual previews only in this beta.'],
+  obs_voice_required: ['La salida hacia OBS necesita una voz de un motor local compatible.', 'OBS output requires an installed compatible local voice.'],
   obs_playback: ['Activa el audio en la fuente de OBS y vuelve a reproducir.', 'Enable audio in the OBS source and try playing again.'],
   obs_clip_missing: ['El audio para OBS caducó. Vuelve a reproducir el mensaje.', 'The OBS audio expired. Play the message again.'],
   twitch_expired: ['La autorización caducó. Prepara otra conexión.', 'Authorization expired. Prepare a new connection.'],
@@ -83,7 +94,7 @@ const issues: Record<string, [string, string]> = {
   kick_session_limit: ['El gateway de Kick alcanzó su límite de conexiones. Cierra una sesión y vuelve a intentarlo.', 'The Kick gateway reached its connection limit. Close a session and try again.'],
   kick_subscription: ['El gateway no pudo comprobar la suscripción en Kick. Revisa el canal, las credenciales y el webhook.', 'The gateway could not check the Kick subscription. Check the channel, credentials, and webhook.'],
   tikfinity_unavailable: ['Abre TikFinity Desktop en esta PC y conecta tu directo. StreamVox volverá a intentarlo.', 'Open TikFinity Desktop on this PC and connect your stream. StreamVox will retry.'],
-  no_voice: ['Activa Kokoro o instala una voz local para este idioma.', 'Enable Kokoro or install a local voice for this language.'],
+  no_voice: ['Instala una voz local para este idioma.', 'Install a local voice for this language.'],
   voice_unavailable: ['La voz del dispositivo ya no está disponible.', 'The device voice is no longer available.'],
   muted: ['Desactiva el silencio de emergencia para escuchar.', 'Turn off emergency mute to listen.'],
   player_busy: ['El reproductor está ocupado. Pausa o salta la pista primero.', 'The player is busy. Pause or skip the track first.'],
@@ -93,7 +104,13 @@ const issues: Record<string, [string, string]> = {
   integrity_failed: ['Falló la verificación del modelo. Vuelve a instalarlo.', 'Model verification failed. Reinstall it.'],
 };
 export const reasonText = (key: string, t: Translate) => t(...(reasons[key] ?? [key, key]));
-export const errorText = (key: string, t: Translate) => t(...(issues[key] ?? [
-  'No se pudo completar la solicitud de voz. Comprueba el motor y vuelve a intentarlo.',
-  'The voice request failed. Check the engine and try again.',
-]));
+export const errorText = (key: string, t: Translate) => {
+  const providerStatus = /^elevenlabs_http_([45][0-9]{2})$/.exec(key)?.[1];
+  if (providerStatus) {
+    return t('ElevenLabs rechazó la solicitud (HTTP ', 'ElevenLabs rejected the request (HTTP ') + providerStatus + ').';
+  }
+  return t(...(issues[key] ?? [
+    'No se pudo completar la solicitud de voz. Comprueba el motor y vuelve a intentarlo.',
+    'The voice request failed. Check the engine and try again.',
+  ]));
+};

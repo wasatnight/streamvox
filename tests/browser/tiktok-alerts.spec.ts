@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
-const local = 'http://127.0.0.1:4783';
+const local = 'http://127.0.0.1:4793';
 const cors = {
-  'Access-Control-Allow-Origin': 'http://127.0.0.1:5173',
+  'Access-Control-Allow-Origin': 'http://127.0.0.1:5183',
   'Access-Control-Allow-Headers': 'Content-Type, X-StreamVox',
   'Access-Control-Allow-Methods': 'GET, POST, DELETE',
 };

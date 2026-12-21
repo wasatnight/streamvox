@@ -23,19 +23,27 @@ test('shows stable author colors and platform marks, then rotates through the qu
   const chosen: string[] = [];
   const spoken: string[] = [];
   const headers = {
-    'Access-Control-Allow-Origin': 'http://127.0.0.1:5173',
+    'Access-Control-Allow-Origin': 'http://127.0.0.1:5183',
     'Access-Control-Allow-Headers': 'Content-Type, X-StreamVox',
     'Access-Control-Allow-Methods': 'GET, POST, DELETE',
   };
   await page.addInitScript(() => {
     if (window.speechSynthesis) Object.defineProperty(window.speechSynthesis, 'getVoices', { value: () => [] });
   });
-  await page.route('http://127.0.0.1:4783/v1/**', route => {
+  await page.route('http://127.0.0.1:4793/v1/**', route => {
     const request = route.request();
     const pathname = new URL(request.url()).pathname;
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
     if (pathname === '/v1/status') return route.fulfill({
       headers, json: { installed: true, downloading: false, received: 0, total: 1, error: null },
+    });
+    if (pathname === '/v1/voice-catalog') return route.fulfill({
+      headers: headers, json: [
+        { id: 'ef_dora', name: 'Dora', engine: 'piper', language: 'es', locale: 'es', installed: true, origin: '' },
+        { id: 'em_alex', name: 'Alex', engine: 'piper', language: 'es', locale: 'es', installed: true, origin: '' },
+        { id: 'em_santa', name: 'Santa', engine: 'piper', language: 'es', locale: 'es', installed: true, origin: '' },
+        { id: 'af_bella', name: 'Bella', engine: 'piper', language: 'en', locale: 'en', installed: true, origin: '' },
+      ],
     });
     if (pathname === '/v1/speech') {
       chosen.push(request.postDataJSON().voice);

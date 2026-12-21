@@ -13,7 +13,7 @@ from voice_catalog import SAMPLES
 
 
 def test_status_does_not_download(tmp_path, monkeypatch):
-    monkeypatch.setattr(streamvox, "DATA", tmp_path)
+    monkeypatch.setattr(streamvox, "piper", streamvox.PiperModels(tmp_path))
     assert streamvox.status()["installed"] is False
     assert list(tmp_path.iterdir()) == []
 
@@ -22,7 +22,7 @@ def test_invalid_voice_is_rejected_before_inference():
     payload = streamvox.Synthesis(text="Hola", voice="unknown", speed=1)
     with pytest.raises(streamvox.HTTPException) as caught:
         streamvox.synthesize(payload)
-    assert caught.value.status_code == 422
+    assert caught.value.status_code == 409
 
 
 def test_synthesis_accepts_a_full_chat_message_with_an_announced_name():
@@ -58,7 +58,7 @@ def test_cloud_allows_manual_presets_and_skips_cache(monkeypatch):
 
 @pytest.mark.parametrize("value", [
     "https://example.com:8880/v1", "http://localhost@example.com:8880/v1",
-    "http://localhost:8880/v1?dst=example.com", "http://localhost:4783/v1",
+    "http://localhost:8880/v1?dst=example.com", "http://localhost:4793/v1",
 ])
 def test_api_speech_requires_valid_loopback_address(value):
     with pytest.raises(streamvox.HTTPException, match="voice_api_endpoint"):
@@ -66,16 +66,16 @@ def test_api_speech_requires_valid_loopback_address(value):
     assert local_address("http://localhost:8880/v1") == "http://127.0.0.1:8880/v1/audio/speech"
 
 
-@pytest.mark.parametrize(("voice", "text"), [
-    ("ef_dora", "Hola, comunidad. StreamVox habla en español."),
-    ("af_bella", "Welcome to the StreamVox studio. Your chat has a voice."),
-])
-def test_real_wave_in_two_languages(voice, text):
-    if not streamvox.installed():
-        pytest.skip("Optional model is not installed")
-    result = streamvox.synthesize(streamvox.Synthesis(text=text, voice=voice, speed=0.85))
+@pytest.mark.parametrize("voice", ["es_MX-ald-medium", "es_MX-claude-high"])
+def test_real_piper_wave_needs_no_network(voice, monkeypatch):
+    if not streamvox.piper.installed(voice):
+        pytest.skip("Optional Piper voice is not installed")
+    import socket
+    monkeypatch.setattr(socket.socket, "connect", lambda *_: pytest.fail("Piper attempted a network connection"))
+    result = streamvox.synthesize(streamvox.Synthesis(text="Hola, comunidad. StreamVox habla en español.",
+                                                      voice=voice, speed=0.85, engine="piper"))
     with wave.open(io.BytesIO(result.body)) as wav:
         assert wav.getnchannels() == 1
-        assert wav.getframerate() == 24000
+        assert 16000 <= wav.getframerate() <= 48000
         assert wav.getnframes() > 12000
         assert any(wav.readframes(wav.getnframes()))

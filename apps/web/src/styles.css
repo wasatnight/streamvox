@@ -473,6 +473,12 @@ legend { color: var(--muted); padding-inline: .3rem; }
 .voice-engine-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .voice-api-panel { margin-block: .8rem; padding: .85rem 1rem; }
 .voice-api-panel summary { font-weight: 650; }
+.elevenlabs-credits { display: flex; align-items: flex-start; gap: .65rem; margin-block: .8rem; padding: .8rem 1rem; border: 1px solid var(--line); border-radius: var(--radius-control); }
+.elevenlabs-credits > svg { color: var(--accent); flex: none; }
+.elevenlabs-credits > div { min-width: 0; }
+.elevenlabs-credits .hint { margin-top: .22rem; }
+.elevenlabs-balance { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem .8rem; margin-top: .55rem; }
+.elevenlabs-preview-actions { display: grid; justify-items: end; gap: .3rem; }
 .voice-api-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; margin-top: .9rem; }
 .voice-api-columns h3, .voice-api-columns p { margin-bottom: .5rem; }
 .voice-api-fields { display: grid; gap: .55rem; margin-bottom: .75rem; }

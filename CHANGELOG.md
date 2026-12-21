@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.2.0-beta.8 · Versión preliminar para Windows
+
+- Catálogo de ElevenLabs filtrado a voces compatibles con el plan gratuito, con muestras manuales para escritorio y OBS.
+- Saldo de ElevenLabs y estimación por muestra antes de escuchar. El aviso de créditos distingue buscar de sintetizar.
+- Síntesis local con Piper en un runtime sin Kokoro-ONNX ni su cadena de fonemización.
+- Instalación y datos independientes de beta.7.
+- Tutorial para conectar ElevenLabs, TikFinity, Twitch y Kick.
+
 ## 0.2.0 beta 7 · Candidata para Windows
 
 - Diseño Charcoal / Glass Portrait con chat adaptable a monitores verticales y horizontales.

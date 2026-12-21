@@ -1,26 +1,26 @@
-﻿#define AppName "StreamVox by VoxTexto"
+﻿#define AppName "StreamVox by VoxTexto - Beta de prueba"
 
 [Setup]
-AppId=StreamVox-by-VoxTexto
+AppId=StreamVox-VoicePreview
 AppName={#AppName}
 AppVersion={#AppVersion}
 VersionInfoVersion={#FileVersion}
 AppPublisher=VoxTexto
 AppPublisherURL=https://github.com/wasatnight/streamvox
-DefaultDirName={localappdata}\Programs\StreamVox
-DefaultGroupName=StreamVox
+DefaultDirName={localappdata}\Programs\StreamVox-VoicePreview
+DefaultGroupName=StreamVox Beta de prueba
 DisableProgramGroupPage=yes
 ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os
 PrivilegesRequired=lowest
 MinVersion=10.0.19041
 CloseApplications=yes
-CloseApplicationsFilter=StreamVox.exe
+CloseApplicationsFilter=StreamVoxPreview.exe
 RestartApplications=no
 SetupIconFile=..\src-tauri\icons\icon.ico
-UninstallDisplayIcon={app}\StreamVox.exe
+UninstallDisplayIcon={app}\StreamVoxPreview.exe
 OutputDir={#OutputPath}
-OutputBaseFilename=StreamVox-{#AppVersion}-Windows-x64-Setup
+OutputBaseFilename=StreamVox-VoicePreview-{#AppVersion}-Windows-x64-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -33,7 +33,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Source: "{#StagePath}\app\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\StreamVox"; Filename: "{app}\StreamVox.exe"
+Name: "{autoprograms}\StreamVox Beta de prueba"; Filename: "{app}\StreamVoxPreview.exe"
 
 [Run]
 

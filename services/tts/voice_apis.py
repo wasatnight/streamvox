@@ -50,7 +50,7 @@ def local_address(value):
         url = urlsplit(value)
         port = url.port
         if (url.scheme != "http" or url.hostname not in {"127.0.0.1", "localhost"}
-                or not port or port in {4783, 5173} or url.username is not None or url.password is not None
+                or not port or port in {4793, 5183} or url.username is not None or url.password is not None
                 or url.query or url.fragment or url.path.rstrip("/") not in {"/v1", "/v1/audio/speech"}):
             raise ValueError()
         return f"http://127.0.0.1:{port}/v1/audio/speech"
@@ -58,7 +58,7 @@ def local_address(value):
         raise HTTPException(422, "voice_api_endpoint") from None
 
 
-def call(url, headers, body=None, maximum=MAX_AUDIO):
+def call(url, headers, body=None, maximum=MAX_AUDIO, error_detail=None):
     try:
         with http.open(Request(url, data=body, headers=headers), timeout=30) as response:
             data = response.read(maximum + 1)
@@ -67,6 +67,8 @@ def call(url, headers, body=None, maximum=MAX_AUDIO):
             return data
     except HTTPError as error:
         detail = "voice_api_credentials" if error.code in {401, 403} else "voice_api_quota" if error.code == 429 else "voice_api_response"
+        if error_detail is not None:
+            detail = error_detail(error, detail)
         raise HTTPException(502, detail) from None
     except (URLError, OSError):
         raise HTTPException(503, "voice_api_offline") from None

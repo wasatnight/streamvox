@@ -12,8 +12,8 @@ using System.Threading.Tasks;
 
 internal sealed class LocalService
 {
-    internal const int Port = 4783;
-    internal const string Address = "http://127.0.0.1:4783";
+    internal const int Port = 4793;
+    internal const string Address = "http://127.0.0.1:4793";
     private readonly string token;
     internal readonly bool Development;
     internal readonly int Owner;
