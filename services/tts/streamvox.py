@@ -1,4 +1,4 @@
-"""StreamVox local voice service and manual cloud previews."""
+"""StreamVox local voice service and authorized cloud synthesis."""
 import asyncio
 from collections import OrderedDict
 import hmac
@@ -10,6 +10,8 @@ from time import perf_counter
 from uuid import UUID
 
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -22,7 +24,7 @@ import obs
 import tikfinity
 import tiktok_alerts
 import twitch
-from elevenlabs_api import Credentials, ElevenLabs
+from elevenlabs_api import Credentials, ElevenLabs, LiveConsent
 from piper_models import PiperModels, available as piper_available
 from voice_apis import LocalVoice, VoiceApis
 from voice_catalog import SAMPLE_TEXTS
@@ -54,6 +56,15 @@ sample_cache = OrderedDict()
 sample_lock = threading.Lock()
 prefetch_lock = threading.Lock()
 prefetch_engine = None
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, error: RequestValidationError):
+    if request.url.path == "/v1/voice-apis/elevenlabs/session":
+        return JSONResponse({"detail": "voice_api_credentials"}, 422)
+    if request.url.path in {"/v1/speech", "/v1/voice-apis/elevenlabs/live"}:
+        return JSONResponse({"detail": "invalid_voice_or_text"}, 422)
+    return await request_validation_exception_handler(request, error)
 
 
 @app.middleware("http")
@@ -197,6 +208,26 @@ def elevenlabs_credits():
     return elevenlabs.credits()
 
 
+class StopElevenLabs(BaseModel):
+    authorization: UUID
+
+
+@app.get("/v1/voice-apis/elevenlabs/live")
+def elevenlabs_live_status():
+    return elevenlabs.live_status()
+
+
+@app.post("/v1/voice-apis/elevenlabs/live")
+def enable_elevenlabs_live(consent: LiveConsent):
+    return elevenlabs.enable_live(consent)
+
+
+@app.post("/v1/voice-apis/elevenlabs/live/stop")
+def stop_elevenlabs_live(config: StopElevenLabs):
+    elevenlabs.stop_live(config.authorization)
+    return elevenlabs.live_status()
+
+
 @app.get("/v1/voice-apis/elevenlabs/catalog")
 def elevenlabs_catalog(language: str = Query(default="", pattern=r"^(?:[a-z]{2,3})?$"),
                        search: str = Query(default="", max_length=100),
@@ -212,6 +243,8 @@ class Synthesis(BaseModel):
     engine: Literal["piper", "api-local", "azure", "personal", "character", "elevenlabs"] = "piper"
     sample: bool = False
     speaker: int = Field(default=0, ge=0, le=10000)
+    authorization: UUID | None = None
+    messageId: str | None = Field(default=None, min_length=1, max_length=300)
 
 
 @app.post("/v1/speech")
@@ -225,7 +258,7 @@ async def synthesize_http(request: Request, payload: Synthesis, clip: UUID | Non
             if await request.is_disconnected():
                 raise HTTPException(499, "voice_lab_cancelled")
             await asyncio.sleep(.05)
-    if not prefetch and payload.engine != "personal":
+    if not prefetch and payload.engine not in {"personal", "elevenlabs"}:
         return await run_in_threadpool(synthesize, payload, clip)
     if prefetch and not prefetch_lock.acquire(blocking=False):
         raise HTTPException(409, "busy")
@@ -260,8 +293,10 @@ def synthesize(payload: Synthesis, clip: UUID | None = None, cancel=None, prefet
     if payload.engine == "azure" and (clip or not payload.sample or payload.text not in SAMPLE_TEXTS):
         raise HTTPException(403, "azure_samples_only")
     if payload.engine == "elevenlabs":
-        if not payload.sample or payload.text not in SAMPLE_TEXTS:
+        if payload.sample and (payload.text not in SAMPLE_TEXTS or payload.authorization or payload.messageId):
             raise HTTPException(403, "elevenlabs_samples_only")
+        if not payload.sample and (not payload.authorization or not payload.messageId):
+            raise HTTPException(403, "elevenlabs_live_consent")
         if not elevenlabs.configured:
             raise HTTPException(409, "voice_api_credentials")
     if clip and not obs.bridge.studio_status()["attached"]:
@@ -288,7 +323,11 @@ def synthesize(payload: Synthesis, clip: UUID | None = None, cancel=None, prefet
                 options = {"prefetch": True} if prefetch else {}
                 wav_bytes, timings = voice_lab.synthesize_measured(payload.voice, payload.text, payload.speed, cancel, **options)
             elif payload.engine == "elevenlabs":
-                wav_bytes = elevenlabs.preview(payload.voice, payload.text, payload.speed)
+                if payload.sample:
+                    wav_bytes = elevenlabs.preview(payload.voice, payload.text, payload.speed, cancel)
+                else:
+                    wav_bytes = elevenlabs.speak_live(payload.voice, payload.text, payload.speed,
+                                                     payload.authorization, payload.messageId, cancel)
             else:
                 wav_bytes = voice_apis.preview_azure(payload.voice, payload.text, payload.speed)
             if cacheable and len(wav_bytes) <= 1024 * 1024:
@@ -317,7 +356,7 @@ if __name__ == "__main__":
         return (obs.bridge.studio_status()["attached"] or
                 any(item.state in {"authorizing", "connecting", "connected", "reconnecting"}
                     for item in (twitch.session, kick_relay.session, tikfinity.session)) or
-                voice_lab.lock.locked() or voice_lab.cuda_install_lock.locked() or
+                voice_lab.lock.locked() or voice_lab.cuda_install_lock.locked() or elevenlabs.audio_busy or
                 (piper.job or {}).get("downloading", False))
 
     desktop_instance.run(app, busy, voice_lab._stop_worker)

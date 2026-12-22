@@ -5,14 +5,14 @@ import {
   MessageSquare, Mic, Minimize2, Radio, Send, Settings2, ShieldCheck, Square, Trash2, UserPlus, X,
 } from 'lucide-react';
 import { Brand, LiquidArt } from '../../../packages/ui/Brand';
-import { platforms, roles } from '../../../packages/core/moderation';
+import { announceAuthor, platforms, roles } from '../../../packages/core/moderation';
 import { chatAuthorColor } from '../../../packages/core/chat-author';
 import { simulate } from '../../../packages/connectors';
 import { isTikTokActivity } from '../../../packages/connectors/tiktok';
 import type { TikTokActivity } from '../../../packages/connectors/tiktok';
 import type { Platform, Role } from '../../../packages/types';
 import { canUseInChat } from '../../../packages/core/voice-catalog';
-import { displayLanguage, platformName, reasonText, useCopy } from './i18n';
+import { displayLanguage, errorText, platformName, reasonText, useCopy } from './i18n';
 import { chatLanguages, currentVoices, useStudio } from './store';
 import { Locale, PageTitle, Player } from './Shared';
 import { PlatformMark } from './PlatformMark';
@@ -29,6 +29,17 @@ const route = (section: Section) => section === 'dashboard' ? '#studio' : '#stud
 
 export function Studio({ section }: { section: Section }) {
   const t = useCopy();
+  const authorization = useStudio(state => state.elevenAuthorization?.authorization);
+  useEffect(() => {
+    if (!authorization) return;
+    const abort = new AbortController();
+    const update = () => void useStudio.getState().refreshEleven(
+      AbortSignal.any([abort.signal, AbortSignal.timeout(2500)]),
+    ).catch(() => undefined);
+    update();
+    const timer = setInterval(update, 2500);
+    return () => { clearInterval(timer); abort.abort(); };
+  }, [authorization]);
   const navRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const list = navRef.current;
@@ -41,7 +52,7 @@ export function Studio({ section }: { section: Section }) {
   }, [section]);
   const s = useStudio();
   const { compact, prefs } = s;
-  const hasVoice = currentVoices(s).some(voice => voice.installed && canUseInChat(voice));
+  const hasVoice = s.elevenAuthorization?.active || currentVoices(s).some(voice => voice.installed && canUseInChat(voice));
   const nav = [
     { id: 'dashboard', name: t('Panel de control', 'Dashboard'), icon: LayoutDashboard },
     { id: 'live', name: t('Modo Directo', 'Live mode'), icon: Radio },
@@ -203,6 +214,9 @@ function Chat() {
 function Queue() {
   const t = useCopy();
   const s = useStudio();
+  const live = s.elevenAuthorization;
+  const cloud = s.chatEngine === 'elevenlabs';
+  const credits = new Intl.NumberFormat(s.language === 'es' ? 'es-MX' : 'en-US');
   return <section className="panel queue-panel" aria-labelledby="queue-title">
     <header className="panel-heading"><div><h2 id="queue-title"><ListMusic size={21} />{t('Cola de voz', 'Voice queue')}</h2><p>{s.queue.length} / {s.limit} {t('en espera', 'waiting')}</p></div>
       <button className="icon" aria-label={t('Vaciar cola', 'Clear queue')} title={t('Vaciar cola', 'Clear queue')} disabled={!s.queue.length} onClick={s.clear}><Trash2 size={18} /></button></header>
@@ -210,18 +224,38 @@ function Queue() {
       <label className="checkbox"><input type="checkbox" checked={s.auto} disabled={s.muted} onChange={event => s.setAuto(event.target.checked)} />{t('Reproducción automática', 'Autoplay')}</label>
       <label className="checkbox"><input type="checkbox" checked={s.readUserName} onChange={event => s.prefs({ readUserName: event.target.checked })} />
         {t('Leer nombre del usuario', 'Read username first')}</label>
-      <label className="queue-voice-mode">{t('Voz del chat', 'Chat voice')}
+      <label className="queue-voice-mode">{t('Motor del chat', 'Chat engine')}
+        <select value={s.chatEngine} onChange={event => {
+          const value = event.target.value;
+          s.setChatEngine(value === 'elevenlabs' || value === 'piper' ? value : 'configured');
+        }}>
+          <option value="configured">{t('Voces configuradas', 'Configured voices')}</option>
+          <option value="piper">Piper</option>
+          <option value="elevenlabs" disabled={!live?.active}>ElevenLabs</option>
+        </select>
+      </label>
+      {live && <p className="hint">{t('ElevenLabs · ', 'ElevenLabs · ') + (live.active ? t('autorizado', 'authorized') : t('en pausa', 'paused'))} {' · '}
+        {t('Saldo disponible estimado ', 'Estimated available credits ') + credits.format(live.remaining)} {' · '}
+        {t('Reservados ', 'Reserved ') + credits.format(live.reservedCredits) + '/' + credits.format(live.creditLimit)}
+        {s.elevenFallback && t(' · Respaldo Piper', ' · Piper fallback')}</p>}
+      {s.elevenNotice && <p className="library-notice" role="status">{errorText(s.elevenNotice, t)}</p>}
+      {cloud ? <p className="hint">{t('Voz del chat · ', 'Chat voice · ') + s.elevenVoice?.name}</p> : <label className="queue-voice-mode">{t('Voz del chat', 'Chat voice')}
         <select value={s.voiceMode} onChange={event => s.prefs({ voiceMode: event.target.value === 'shuffle' ? 'shuffle' : 'fixed' })}
           aria-describedby={s.voiceMode === 'shuffle' ? 'queue-voice-hint' : undefined}>
           <option value="fixed">{t('Una voz configurada', 'One configured voice')}</option>
           <option value="shuffle">{t('Todas en orden aleatorio', 'Shuffle all voices')}</option>
         </select>
-      </label>
-      {s.voiceMode === 'shuffle' && <p className="hint" id="queue-voice-hint">{t('Alterna las voces disponibles para el idioma y la salida. Las asignaciones tienen prioridad.',
+      </label>}
+      {!cloud && s.voiceMode === 'shuffle' && <p className="hint" id="queue-voice-hint">{t('Alterna las voces disponibles para el idioma y la salida. Las asignaciones tienen prioridad.',
         'Rotate through voices for the message language and output. Voice assignments take priority.')}</p>}
     </div>
     {s.queue.length ? <ol className="queue-list" tabIndex={0} aria-labelledby="queue-title">{s.queue.map(({ message, text, authorColor }) => <li key={message.id} style={{ '--chat-author': authorColor ?? chatAuthorColor(message) } as CSSProperties}>
-      <span><span className="chat-author"><PlatformMark platform={message.platform} describe /><strong>{message.user}</strong></span><small>{text}</small></span>
+      <span><span className="chat-author"><PlatformMark platform={message.platform} describe /><strong>{message.user}</strong></span><small>{text}</small>
+        {cloud && live && <small className="hint">{(() => {
+          const length = (s.readUserName ? announceAuthor(message.user, text, s.rules.words) : text).length;
+          return length > live.maxLength ? t('Supera el máximo para ElevenLabs', 'Above the ElevenLabs length limit')
+            : '≈ ' + credits.format(length * live.estimatedRate) + t(' créditos', ' credits');
+        })()}</small>}</span>
       <button className="icon small" aria-label={t('Quitar mensaje de ', 'Remove message by ') + message.user} onClick={() => s.remove(message.id)}><X size={17} /></button></li>)}</ol> :
       <div className="empty"><ListMusic size={28} /><strong>{t('La cola está vacía', 'Queue is empty')}</strong><p>{t('Los mensajes que pasen la moderación aparecerán aquí.', 'Messages that pass moderation will appear here.')}</p></div>}
     <div className="panel-footer"><a className="text-link" href="#studio/moderation"><ShieldCheck size={16} />{t('Editar filtros', 'Edit filters')}</a>

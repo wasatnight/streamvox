@@ -35,6 +35,7 @@ export type Playback = {
 export type SpeechRequest = {
   text: string; synthesisText?: string; voice: Voice; speed: number; volume: number; muted?: boolean;
   sink: string; output: OutputRoute; title: string; source: string; sample?: boolean; platform?: Platform; authorColor?: string;
+  elevenLive?: { authorization: string; messageId: string };
 };
 export type PreparedSpeech = {
   audio: ArrayBuffer | AudioBuffer;

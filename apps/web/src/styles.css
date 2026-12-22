@@ -483,6 +483,14 @@ legend { color: var(--muted); padding-inline: .3rem; }
 .voice-api-columns h3, .voice-api-columns p { margin-bottom: .5rem; }
 .voice-api-fields { display: grid; gap: .55rem; margin-bottom: .75rem; }
 .voice-api-fields label, .voice-speaker { display: grid; gap: .3rem; }
+.elevenlabs-live {
+  margin-block: 1rem;
+  padding: .85rem;
+  border: 1px solid var(--line);
+  border-radius: .9rem;
+}
+.elevenlabs-live p { margin: 0; }
+.elevenlabs-live label.checkbox { display: flex; align-items: flex-start; gap: .55rem; }
 .voice-speaker { margin-block: .5rem; max-width: 17rem; }
 .voice-actions progress { width: min(9rem, 100%); }
 .prefs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }

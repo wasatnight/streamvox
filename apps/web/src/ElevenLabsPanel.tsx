@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Info, Play, Square } from 'lucide-react';
 import { localRequest, postLocal } from '../../../packages/core/local-api';
-import type { OutputRoute, Voice } from '../../../packages/types';
+import { elevenEndpoint as endpoint, elevenLive } from '../../../packages/core/elevenlabs';
+import type { ElevenVoice } from '../../../packages/core/elevenlabs';
+import type { OutputRoute } from '../../../packages/types';
 import { errorText, useCopy } from './i18n';
 import { useStudio } from './store';
 
-type CatalogVoice = Voice & { access: 'free'; sampleText: string; estimatedCredits: number };
 type CreditBalance = { remaining: number; limit: number };
-type Result = { voices: CatalogVoice[]; hasMore: boolean; cursor?: string };
-const endpoint = '/voice-apis/elevenlabs';
+type Result = { voices: ElevenVoice[]; hasMore: boolean; cursor?: string };
 const initial = { language: '', search: '', category: '' };
 
 export function ElevenLabsPanel() {
@@ -19,7 +19,7 @@ export function ElevenLabsPanel() {
   const configured = connected ?? s.modelStatus?.elevenlabsConfigured;
   const [filters, setFilters] = useState(initial);
   const [query, setQuery] = useState(initial);
-  const [rows, setRows] = useState<CatalogVoice[]>([]);
+  const [rows, setRows] = useState<ElevenVoice[]>([]);
   const [cursor, setCursor] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -27,7 +27,13 @@ export function ElevenLabsPanel() {
   const [open, setOpen] = useState(false);
   const [balance, setBalance] = useState<CreditBalance | string | null>(null);
   const [refresh, setRefresh] = useState(0);
-  const sampling = s.track?.voice?.engine === 'elevenlabs';
+  const [creditLimit, setCreditLimit] = useState('300');
+  const [maxLength, setMaxLength] = useState('120');
+  const [consent, setConsent] = useState(false);
+  const sampling = s.track?.voice?.engine === 'elevenlabs' && s.track.sample;
+  const live = s.elevenAuthorization;
+  const liveVoice = s.elevenVoice;
+  const balanceKnown = balance !== null && typeof balance !== 'string';
   const credits = new Intl.NumberFormat(s.language === 'es' ? 'es-MX' : 'en-US');
 
   useEffect(() => {
@@ -74,7 +80,7 @@ export function ElevenLabsPanel() {
   }
 
   return <details className="panel voice-api-panel" onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>{t('ElevenLabs · Muestras manuales', 'ElevenLabs · Manual previews')}</summary>
+    <summary>{t('ElevenLabs · Chat y muestras', 'ElevenLabs · Chat and previews')}</summary>
     <div className="elevenlabs-credits">
       <Info size={18} aria-hidden="true" />
       <div>
@@ -119,6 +125,8 @@ export function ElevenLabsPanel() {
         </div>}
         {configured && <button type="button" className="button secondary" disabled={busy || sampling} onClick={() => void run(async () => {
           await postLocal(endpoint + '/session', { key: '' });
+          s.selectElevenVoice(null);
+          setConsent(false);
           setConnected(false);
           setBalance(null);
           setRows([]);
@@ -152,6 +160,46 @@ export function ElevenLabsPanel() {
         <button className="button secondary" disabled={busy}>{t('Buscar voces de ElevenLabs', 'Search ElevenLabs voices')}</button>
       </form>}
     </div>
+    {configured && <form className="voice-api-fields elevenlabs-live" onSubmit={event => {
+      event.preventDefault();
+      if (!liveVoice || !consent || !balanceKnown) return;
+      setConsent(false);
+      void run(async () => s.authorizeEleven(await elevenLive.enable(liveVoice.id, Number(creditLimit), Number(maxLength))));
+    }}>
+      <strong>{t('ElevenLabs en directo', 'ElevenLabs live')}</strong>
+      <p className="hint">{liveVoice ? t('Voz seleccionada · ', 'Selected voice · ') + liveVoice.name :
+        t('Pulsa Usar voz en el catálogo para elegir la voz del chat.', 'Select Use voice in the catalog to choose the chat voice.')}</p>
+      <p className="hint">{t('ElevenLabs recibe el texto moderado y, si lo activas, el nombre del espectador. Esto usa créditos. El plan gratuito no autoriza directos monetizados.',
+        'ElevenLabs receives moderated text and, if enabled, the viewer’s name. This uses credits. The free plan does not authorize monetized streams.')}</p>
+      <label>{t('Límite de créditos por directo', 'Credit limit per stream')}
+        <input type="number" min={1} max={100000} step={1} required value={creditLimit} disabled={busy || Boolean(live)}
+          onChange={event => setCreditLimit(event.target.value)} />
+      </label>
+      <label>{t('Máximo de caracteres por mensaje', 'Maximum characters per message')}
+        <input type="number" min={1} max={562} step={1} required value={maxLength} disabled={busy || Boolean(live)}
+          onChange={event => setMaxLength(event.target.value)} />
+      </label>
+      <p className="hint">{t('Flash v2.5 estima 0.5 créditos por carácter. StreamVox reserva hasta 1 por carácter, incluido el nombre si se lee.',
+        'Flash v2.5 estimates 0.5 credits per character. StreamVox reserves up to 1 per character, including the username if spoken.')}</p>
+      <label className="checkbox"><input type="checkbox" checked={s.elevenFallback}
+        onChange={event => s.setElevenFallback(event.target.checked)} />
+        {t('Usar Piper como respaldo (voz instalada del idioma)', 'Use Piper as fallback (installed voice for the language)')}
+      </label>
+      {live ? <>
+        <p className="hint" role="status">{t('Consumo estimado · ', 'Estimated usage · ') + credits.format(live.estimatedUsed)} {' · '}
+          {t('Reservados · ', 'Reserved · ') + credits.format(live.reservedCredits) + '/' + credits.format(live.creditLimit)}</p>
+        <button type="button" className="button secondary" disabled={busy} onClick={() => { s.stopEleven(); setConsent(false); }}>
+          {t('Finalizar autorización de ElevenLabs', 'End ElevenLabs authorization')}</button>
+      </> : <>
+        <label className="checkbox"><input type="checkbox" checked={consent} disabled={busy || !liveVoice || !balanceKnown}
+          onChange={event => setConsent(event.target.checked)} />
+          {t('Autorizo enviar mensajes del chat a ElevenLabs y consumir mis créditos hasta el presupuesto indicado.',
+            'I authorize sending chat messages to ElevenLabs and using my credits up to the specified budget.')}</label>
+        <button className="button secondary" disabled={busy || !consent || !liveVoice || !balanceKnown}>
+          {t('Autorizar ElevenLabs para el chat', 'Authorize ElevenLabs for chat')}</button>
+      </>}
+      {s.elevenNotice && <p className="library-notice" role="status">{errorText(s.elevenNotice, t)}</p>}
+    </form>}
     {configured && <>
       <label className="voice-speaker">{t('Salida de la muestra', 'Sample output')}
         <select value={s.output} disabled={s.state !== 'idle'} onChange={event => s.prefs({ output: event.target.value as OutputRoute })}>
@@ -171,7 +219,9 @@ export function ElevenLabsPanel() {
         const playing = sampling && s.track?.voice?.id === voice.id;
         return <div className="voice-row" key={voice.id}>
           <div className="voice-details">
-            <h3>{voice.name}</h3><p>{voice.locale} · {t('Plan gratuito · usa créditos', 'Free plan · uses credits')}</p>
+            <h3>{voice.name}</h3><p>{voice.locale} · ElevenLabs · {t('Plan gratuito · usa créditos', 'Free plan · uses credits')}</p>
+            <p className="hint">{voice.style && voice.style + ' · '}
+              <a href={voice.origin || 'https://elevenlabs.io/vla'} target="_blank" rel="noreferrer">{t('Condiciones de uso', 'Terms of use')}</a></p>
           </div>
           <div className="voice-actions elevenlabs-preview-actions">
             <span className="hint" id={'elevenlabs-cost-' + voice.id}>
@@ -185,6 +235,10 @@ export function ElevenLabsPanel() {
                 title: voice.name, text: voice.sampleText, language: voice.language, voice, sample: true,
               })}>{playing ? <Square size={15} /> : <Play size={15} />}
               {playing ? t('Detener', 'Stop') : t('Escuchar', 'Listen')}</button>
+            {voice.liveEligible && <button type="button" className="button secondary small-button"
+              aria-label={t('Usar voz ', 'Use voice ') + voice.name} aria-pressed={liveVoice?.id === voice.id} disabled={busy}
+              onClick={() => { s.selectElevenVoice(voice); setConsent(false); }}>
+              {liveVoice?.id === voice.id ? t('Voz elegida', 'Selected voice') : t('Usar voz', 'Use voice')}</button>}
           </div>
         </div>;
       })}

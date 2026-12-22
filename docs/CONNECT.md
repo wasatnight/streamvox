@@ -1,6 +1,6 @@
 # Conecta tus voces y el chat en StreamVox beta.8
 
-Esta guía usa **StreamVox Beta de prueba** en Windows 10 u 11 x64. En la primera apertura, espera a que se prepare el servicio local. La beta.8 se instala en paralelo con las ediciones anteriores y usa el puerto **4793**. [Descarga de beta.8](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.8) · [Guía de Windows](WINDOWS.md)
+Esta guía usa **StreamVox** en Windows 10 u 11 x64. En la primera apertura, espera a que se prepare el servicio local. La beta.8 se instala en paralelo con las ediciones anteriores y usa el puerto **4793**. [Descarga de beta.8](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.8) · [Guía de Windows](WINDOWS.md)
 
 - [ElevenLabs y créditos](#elevenlabs-y-créditos)
 - [TikTok LIVE con TikFinity](#tiktok-live-con-tikfinity)
@@ -25,7 +25,7 @@ Esta guía usa **StreamVox Beta de prueba** en Windows 10 u 11 x64. En la primer
 
 ### Conecta y escucha
 
-1. En StreamVox, abre **Biblioteca de voces → ElevenLabs · Muestras manuales**.
+1. En **Biblioteca de voces**, abre **ElevenLabs · Muestras manuales** en beta.8 o **ElevenLabs · Chat y muestras** en beta.8.1.
 2. Pega tu clave en **Clave de API de ElevenLabs** y pulsa **Conectar durante esta sesión**. Al cerrar la app tendrás que volver a introducirla.
 3. Elige un idioma o estilo y pulsa **Buscar voces de ElevenLabs**. Usa **Más resultados** si aparece. El catálogo muestra las voces de tu cuenta compatibles con el plan gratuito. La biblioteca comunitaria requiere un plan de pago para usarla por API. [Disponibilidad de voces en la API](https://elevenlabs.io/docs/overview/capabilities/text-to-speech)
 4. En **Salida de la muestra**, elige **Escritorio**. Revisa el costo estimado que aparece junto a la voz y pulsa **Escuchar**. Ajusta el nivel con el mezclador de escritorio.
@@ -36,7 +36,7 @@ Esta guía usa **StreamVox Beta de prueba** en Windows 10 u 11 x64. En la primer
 - El recuadro **Créditos de ElevenLabs** muestra cuántos créditos quedan del total del plan. Se actualiza después de cada muestra y puedes pulsar **Actualizar saldo**. Si no aparece el saldo, revisa **User → Access**. [Consulta de suscripción](https://elevenlabs.io/docs/api-reference/user/subscription/get/)
 - Buscar voces y consultar el saldo no consume créditos de síntesis. Al pulsar **Escuchar**, StreamVox envía una frase fija a ElevenLabs. La frase en español, «Tu comunidad nunca había sonado así.», tiene 36 caracteres y muestra un estimado de **18 créditos** con Flash v2.5. [Tarifa por carácter](https://elevenlabs.io/pricing)
 - Si aparece un aviso de permisos al reproducir, revisa **Text to Speech → Access**. Si una búsqueda queda vacía, vuelve a **Todos** en idioma y estilo y borra el término.
-- ElevenLabs se usa para muestras manuales. Para leer el chat automáticamente, elige una voz local como Piper. Con su modelo instalado, Piper sintetiza sin internet ni créditos de ElevenLabs.
+- El instalador público beta.8 ofrece muestras manuales de ElevenLabs. La rama de prueba beta.8.1 añade [lectura de chat con autorización y presupuesto](ELEVENLABS-LIVE.md). Con su modelo instalado, Piper sintetiza sin internet ni créditos de ElevenLabs.
 
 ## TikTok LIVE con TikFinity
 
@@ -70,7 +70,7 @@ Kick envía el chat a un **gateway HTTPS** que se despliega aparte. Si ya tienes
 
 ### Conecta StreamVox
 
-1. Cierra **StreamVox Beta de prueba**. En el menú Inicio de Windows, busca **Editar las variables de entorno de tu cuenta**.
+1. Cierra **StreamVox**. En el menú Inicio de Windows, busca **Editar las variables de entorno de tu cuenta**.
 2. Añade estas dos variables **de usuario**.
 
    | Variable | Valor |
@@ -78,7 +78,7 @@ Kick envía el chat a un **gateway HTTPS** que se despliega aparte. Si ya tienes
    | **STREAMVOX_KICK_RELAY_URL** | La URL del gateway sin la ruta del webhook. Ejemplo **https://kick-relay.example.org**. |
    | **STREAMVOX_KICK_RELAY_KEY** | La misma clave configurada en el gateway. |
 
-3. Guarda y vuelve a abrir **StreamVox Beta de prueba**. En **Integraciones → Kick**, elige **Idioma de Kick** y pulsa **Conectar Kick**.
+3. Guarda y vuelve a abrir **StreamVox**. En **Integraciones → Kick**, elige **Idioma de Kick** y pulsa **Conectar Kick**.
 4. Envía un mensaje en el canal configurado y busca el icono de Kick en **Chat del estudio**. Si sigue diciendo **Falta configurar el gateway**, comprueba ambas variables y abre de nuevo la aplicación.
 
 ## Prueba un chat en directo

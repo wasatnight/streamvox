@@ -9,8 +9,11 @@ param(
 $ErrorActionPreference = 'Stop'
 $project = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
 $version = (Get-Content -Raw -LiteralPath (Join-Path $project 'package.json') | ConvertFrom-Json).version
-if ($version -notmatch '^(?<base>\d+\.\d+\.\d+)-beta\.(?<build>\d+)$') { throw "Versión beta inválida: $version" }
-$fileVersion = "$($Matches.base).$($Matches.build)"
+if ($version -notmatch '^(?<base>\d+\.\d+\.\d+)-beta\.(?<build>\d+)(?:\.(?<patch>\d{1,2}))?$') { throw "Versión beta inválida: $version" }
+$revision = [int]$Matches.build
+if ($Matches.patch) { $revision = $revision * 100 + [int]$Matches.patch }
+if ($revision -gt 65535) { throw "Revisión de Windows inválida: $revision" }
+$fileVersion = "$($Matches.base).$revision"
 if (-not $ToolsDir) { $ToolsDir = Join-Path $WorkDir 'tools' }
 $cache = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ToolsDir)
 $output = (New-Item -ItemType Directory -Force -Path $OutputDir).FullName

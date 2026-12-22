@@ -94,13 +94,14 @@ const voiceCeilingCurve = Float32Array.from({ length: 4097 }, (_, index) => {
   return Math.sign(sample) * (threshold + range * Math.tanh((magnitude - threshold) / range));
 });
 
-type SynthesisRequest = Pick<SpeechRequest, 'text' | 'synthesisText' | 'voice' | 'speed' | 'sample' | 'output'>;
+type SynthesisRequest = Pick<SpeechRequest, 'text' | 'synthesisText' | 'voice' | 'speed' | 'sample' | 'output' | 'elevenLive'>;
 
-async function fetchSpeech({ text, synthesisText, voice, speed, sample }: SynthesisRequest, signal: AbortSignal, clip?: string, prefetch = false) {
+async function fetchSpeech({ text, synthesisText, voice, speed, sample, elevenLive }: SynthesisRequest, signal: AbortSignal, clip?: string, prefetch = false) {
   const requested = performance.now();
   const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(voice.engine === 'personal' ? 185_000 : 60_000)]);
   const send = () => request('/speech' + (clip ? '?clip=' + clip : prefetch ? '?prefetch=true' : ''), {
-    method: 'POST', body: JSON.stringify({ text: synthesisText ?? text, voice: voice.id, speed, engine: voice.engine, sample: Boolean(sample), speaker: voice.speaker ?? 0 }),
+    method: 'POST', body: JSON.stringify({ text: synthesisText ?? text, voice: voice.id, speed, engine: voice.engine,
+      sample: Boolean(sample), speaker: voice.speaker ?? 0, ...elevenLive }),
     headers: { 'Content-Type': 'application/json' }, signal: requestSignal,
   });
   // A cancelled request can still be releasing its inference worker.

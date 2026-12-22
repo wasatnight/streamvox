@@ -1,30 +1,30 @@
 # Arquitectura de StreamVox by VoxTexto
 
-## Base de la Fase 1
+## Arquitectura actual
 
-El estudio y la landing son una sola aplicación React, Vite y TypeScript. La URL /#studio abre el estudio. Zustand guarda preferencias pequeñas con versión en localStorage. El historial, los mensajes, el audio y la cola permanecen en memoria. SQLite pertenece al servicio local y registra las instalaciones de modelo después de verificar los archivos. El navegador y Tauri comparten el mismo frontend.
+El estudio y la portada comparten una aplicación React, Vite y TypeScript. Zustand guarda preferencias versionadas en localStorage. El historial, el audio, la cola y la autorización de ElevenLabs permanecen en memoria. El navegador de desarrollo, Tauri y el lanzador de Windows con WebView2 usan el mismo frontend.
 
 | Ruta | Responsabilidad |
 | --- | --- |
 | apps/web | Raíz Vite, navegación, estado de sesión y visualización |
-| apps/desktop | Host Tauri 2 con el mismo frontend |
+| apps/desktop | Lanzador Windows con WebView2 y host Tauri para desarrollo |
 | packages/ui | Identidad, animación y controles compartidos |
 | packages/types | ChatMessage, Voice y TTSEngine |
 | packages/core | Normalización, moderación, cola y adaptadores TTS |
 | packages/connectors | Contrato de conectores y simulador |
-| services/tts | FastAPI, Kokoro ONNX CPU, gestión de modelos y SQLite |
+| services/tts | FastAPI, Piper local, APIs de voz, Voice Lab y control de presupuesto para ElevenLabs |
 | services/gateway | Webhooks oficiales de Kick y retransmisión autenticada al estudio |
 | tests | Pruebas del núcleo y recorridos de navegador |
 
 ## Flujo de voz
 
-El simulador produce ChatMessage. El filtro determinista devuelve texto normalizado o un motivo de bloqueo. El reproductor consume una sola sesión de voz a la vez. TTSEngine devuelve controles de reproducción, pausa y finalización uniformes. El motor Kokoro devuelve WAV por una API de bucle local. Web Audio alimenta el visualizador únicamente cuando hay PCM accesible. Web Speech emplea voces ES/EN con localService comprobado y entrega eventos de reproducción sin acceso a PCM. El selector de dispositivo aparece cuando el navegador ofrece esa API.
+Los conectores y el simulador producen eventos ChatMessage. El filtro determinista devuelve texto normalizado o un motivo de bloqueo. El reproductor consume una locución a la vez. Piper y el adaptador oficial de ElevenLabs entregan WAV al escritorio o a la fuente de navegador de OBS. Web Audio alimenta el medidor con PCM y aplica el mezclador. Web Speech emplea voces locales disponibles para escritorio y entrega eventos sin acceso a PCM.
 
 ## Límites del servicio
 
-Bucle local en 127.0.0.1:4783, orígenes exactos, encabezado de aplicación para operaciones y cuerpo acotado. La UI conoce la URL fija, sin credenciales de terceros. El servicio usa una única inferencia concurrente. Cancelar en el cliente impide reproducir una respuesta obsoleta; una llamada ONNX que ya empezó libera su turno al terminar. El binario ONNX cuantizado y su banco de voces son opcionales. Se descargan con solicitud explícita, tamaño máximo, SHA-256 fijado, progreso y publicación de archivos tras verificación. El contenido de chat no llega a los servidores de modelos. La instalación se puede eliminar.
+Bucle local en 127.0.0.1:4793, orígenes exactos, encabezado de aplicación y cuerpo acotado. Piper sintetiza localmente con pesos verificados. ElevenLabs recibe el texto de una muestra o de una locución autorizada, usa la clave de esa sesión y reserva presupuesto antes de emitir el POST. El servicio cancela la entrega de audio obsoleto y evita repetir envíos con cargo incierto. [Flujo y límites de ElevenLabs](docs/ELEVENLABS-LIVE.md)
 
-## Decisiones de compatibilidad
+## Decisiones históricas de la Fase 1
 
 - CPU en esta fase. La GPU, medición de recursos bajo OBS y ajuste fino quedan en Fase 6.
 - HTTP para WAV, estado y progreso. Las fuentes remotas y el canal de eventos WebSocket se incorporan cuando exista un productor de eventos real.

@@ -50,7 +50,7 @@ En la corrida fría de CPU se midieron 46.31 s de carga del modelo, 8.48 s de pr
 
 | Motor | Ruta actual |
 | --- | --- |
-| Kokoro | ONNX local en CPU, salida de escritorio y fuente de OBS. |
+| ElevenLabs | Flash v2.5 en la nube para chat autorizado y muestras manuales. |
 | Piper | Local con modelos opcionales por idioma, salida de escritorio y fuente de OBS. |
 | Voces del navegador | Síntesis del sistema en escritorio. El navegador controla el audio. |
 | Azure | Muestras manuales opcionales. |
@@ -82,7 +82,7 @@ StreamVox conserva el procesador elegido en Voice Lab. CPU es el valor inicial e
 
 ### Preparación del siguiente mensaje
 
-Con **Reproducción automática**, StreamVox puede preparar un mensaje admitido por la cola mientras se reproduce el anterior. Aplica a Kokoro, Piper y Voice Lab. Solo mantiene una preparación por adelantado y la descarta si cambia el siguiente mensaje, cambia su configuración de voz o caduca. Las voces del navegador y las APIs de voz se solicitan al llegar su turno.
+Con **Reproducción automática**, StreamVox puede preparar un mensaje admitido por la cola mientras se reproduce el anterior. Aplica a Piper, Voice Lab y personajes locales. Solo mantiene una preparación por adelantado y la descarta si cambia el siguiente mensaje, cambia su configuración de voz o caduca. Las voces del navegador, ElevenLabs y las demás APIs de voz se solicitan al llegar su turno.
 
 Al cancelar una preparación de Voice Lab con el motor ya cargado, el worker tiene hasta cuatro segundos para terminar y descartar el audio sin perder el modelo caliente. La solicitud del mismo motor que sí se va a reproducir espera a que se libere ese turno.
 

@@ -7,7 +7,7 @@
 **DEL CHAT A LA VOZ.** Tu comunidad nunca había sonado así.
 
 Estudio local de voz para streamers de **Twitch, Kick y TikTok LIVE**.<br />
-Lee el chat en directo o desde el simulador, aplica reglas de moderación y reproduce los mensajes con **Piper**, **Web Speech** o una **API de voz local compatible**. Prueba voces de ElevenLabs con tu cuenta y revisa el costo estimado de cada muestra. Elige entre el audio de escritorio y la fuente de navegador de **OBS**.
+Lee el chat en directo o desde el simulador, aplica reglas de moderación y reproduce los mensajes con **Piper**, **Web Speech**, una **API de voz local compatible** o **ElevenLabs** con autorización y presupuesto por directo. Elige entre el audio de escritorio y la fuente de navegador de **OBS**.
 
 [![Versión v0.2.0-beta.8](https://img.shields.io/badge/release-v0.2.0--beta.8-8A2BE2?style=for-the-badge)](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.8)
 [![Windows 10 y 11 de 64 bits](https://img.shields.io/badge/Windows-10%2F11%20x64-0078D6?style=for-the-badge&logo=windows)](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.8/StreamVox-VoicePreview-0.2.0-beta.8-Windows-x64-Setup.exe)
@@ -29,7 +29,7 @@ Lee el chat en directo o desde el simulador, aplica reglas de moderación y repr
 
 ## ✨ Características principales
 
-- 🗣️ **Motores de voz flexibles.** Usa Piper en tu PC, las voces locales de Web Speech o una API de voz local compatible. ElevenLabs y Azure Speech ofrecen muestras manuales.
+- 🗣️ **Motores de voz flexibles.** Usa Piper en tu PC, las voces locales de Web Speech o una API de voz local compatible. ElevenLabs permite muestras y lectura del chat. Azure Speech ofrece muestras manuales.
 - 🌐 **Chat multiplataforma y simulador.** Reúne el chat de Twitch, Kick y TikTok LIVE en una misma cola. Prueba tus ajustes sin iniciar un directo con el simulador.
 - 🛡️ **Moderación en tiempo real.** Filtra comandos como `!discord` y aplica tus reglas antes de leer los mensajes. El chat muestra el motivo de cada bloqueo.
 - 🎚️ **Escritorio y OBS.** Elige la salida de voz y ajusta el volumen y el silencio de cada canal desde el mezclador. Incluye medidores de señal y un botón de silencio de emergencia.
@@ -48,14 +48,16 @@ Lee el chat en directo o desde el simulador, aplica reglas de moderación y repr
 
 ## 🪟 Beta para Windows (10/11 x64)
 
-1. Descarga el [instalador 0.2.0-beta.8](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.8/StreamVox-VoicePreview-0.2.0-beta.8-Windows-x64-Setup.exe) y abre **StreamVox Beta de prueba** desde Inicio.
+El instalador público corresponde a beta.8 y ofrece muestras manuales de ElevenLabs. Esta rama contiene beta.8.1 para [prueba local de ElevenLabs en directo](docs/ELEVENLABS-LIVE.md).
+
+1. Descarga el [instalador 0.2.0-beta.8](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.8/StreamVox-VoicePreview-0.2.0-beta.8-Windows-x64-Setup.exe) y abre **StreamVox** desde Inicio.
 2. Mantén Internet activo en la primera apertura para preparar el servicio local. La beta.8 usa su propio perfil y se instala en paralelo con las ediciones anteriores.
 3. Consulta los [requisitos de Windows](docs/WINDOWS.md) y el [tutorial de conexión](docs/CONNECT.md).
 
 ### ⚡ Prueba rápida
 
 1. Abre el estudio. Si usas Vite, puedes entrar desde el [estudio local](http://127.0.0.1:5183/#studio).
-2. En **Biblioteca de voces**, instala una voz de **Piper** y pulsa **Escuchar**, o abre **ElevenLabs · Muestras manuales** para probar una voz de tu cuenta.
+2. En **Biblioteca de voces**, instala una voz de **Piper** y pulsa **Escuchar**, o abre la sección de **ElevenLabs** para probar una voz de tu cuenta.
 3. En **Panel de control**, escribe un mensaje o pulsa **Generar chat**. Envía `!discord` para ver cómo se muestra un bloqueo.
 4. Pulsa **Reproducir cola**. Puedes pausar, saltar mensajes o activar el silencio de emergencia desde el reproductor.
 5. Personaliza los filtros en **Moderación** y guarda tu configuración en **Ajustes y perfiles**.
@@ -72,6 +74,8 @@ Configura las conexiones desde **Integraciones** dentro de la aplicación.
 - **OBS** recibe el audio en una fuente de navegador al seleccionarlo como salida.
 
 [Conecta ElevenLabs, TikFinity, Twitch y Kick paso a paso](docs/CONNECT.md) · [Plataformas y salidas](docs/PLATFORMS.md)
+
+Para enviar chat a ElevenLabs necesitas tu propia clave, una voz admitida por tu cuenta y un saldo verificable. Puedes volver a Piper desde la cola. [Leer el chat con ElevenLabs](docs/ELEVENLABS-LIVE.md)
 
 ---
 

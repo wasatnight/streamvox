@@ -4,7 +4,7 @@ Descarga [StreamVox 0.2.0-beta.8 para Windows 10/11 x64](https://github.com/wasa
 
 ## Primera apertura
 
-1. Ejecuta el instalador y abre **StreamVox Beta de prueba** desde Inicio. Si falta WebView2, obtén el runtime de [Microsoft](https://developer.microsoft.com/en-us/microsoft-edge/webview2/consumer).
+1. Ejecuta el instalador y abre **StreamVox** desde Inicio. Si falta WebView2, obtén el runtime de [Microsoft](https://developer.microsoft.com/en-us/microsoft-edge/webview2/consumer).
 2. Mantén Internet activo mientras se prepara el servicio. La beta.8 guarda el perfil en **%LOCALAPPDATA%\StreamVox-VoicePreview**, usa el puerto **4793** y se instala en paralelo con las ediciones anteriores.
 3. En **Biblioteca de voces**, instala una voz de **Piper** y pulsa **Escuchar**. Para configurar ElevenLabs, el chat y OBS, sigue el [tutorial de conexión](CONNECT.md).
 

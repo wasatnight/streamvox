@@ -11,6 +11,8 @@ import type { VoiceMode, VoiceRoute } from '../../../packages/core/voice-routing
 import { ChatAuthorColors, chatAuthorColor } from '../../../packages/core/chat-author';
 import { overlayPlayback } from '../../../packages/core/obs';
 import { canUseInChat, supportsObs, voiceCatalog } from '../../../packages/core/voice-catalog';
+import { elevenLive } from '../../../packages/core/elevenlabs';
+import type { ElevenAuthorization, ElevenVoice } from '../../../packages/core/elevenlabs';
 import type { ObsStatus } from '../../../packages/core/obs';
 import type { TwitchConnection } from '../../../packages/connectors/twitch';
 import type { KickConnection } from '../../../packages/connectors/kick';
@@ -34,6 +36,7 @@ type Preferences = {
 };
 type Track = { testChat?: boolean; text: string; title: string; language: string; voice?: Voice; source?: string; sample?: boolean; platform?: Platform; authorColor?: string };
 type Status = 'idle' | 'loading' | 'playing' | 'paused';
+type ChatEngine = 'configured' | 'piper' | 'elevenlabs';
 type Store = Preferences & {
   chat: HistoryItem[]; queue: QueueItem[]; auto: boolean; simulating: boolean; muted: boolean;
   state: Status; track: Track | null; previous: Track | null; engineId: EngineId | null;
@@ -43,6 +46,11 @@ type Store = Preferences & {
   kick: Omit<KickConnection, 'events' | 'epoch' | 'cursor'> | null;
   tiktok: Omit<TikTokConnection, 'events' | 'epoch' | 'cursor'> | null;
   obs: Pick<ObsStatus, 'enabled' | 'attached'> | null;
+  chatEngine: ChatEngine; elevenVoice: ElevenVoice | null; elevenAuthorization: ElevenAuthorization | null;
+  elevenFallback: boolean; elevenNotice: string;
+  selectElevenVoice: (voice: ElevenVoice | null) => void; authorizeEleven: (session: ElevenAuthorization) => void;
+  setChatEngine: (engine: ChatEngine) => void; setElevenFallback: (enabled: boolean) => void;
+  stopEleven: () => void; refreshEleven: (signal?: AbortSignal) => Promise<void>;
   prefs: (partial: Partial<Preferences>) => void; receive: (message: ChatMessage) => void;
   receiveTikTokActivity: (message: TikTokActivity) => void; clearTestChat: () => void;
   remove: (id: string) => void; clear: () => void; expire: () => void; setAuto: (active: boolean) => void;
@@ -66,16 +74,19 @@ let active: Session | undefined;
 const outputMuted = (state: Preferences, route: OutputRoute) => route === 'obs' ? state.obsMuted : state.desktopMuted;
 const outputGain = (state: Preferences, route: OutputRoute) => route === 'obs' ? state.obsVolume : state.volume;
 
-function queueSelection(state: Store, item: QueueItem, previous?: QueueSelection): QueueSelection {
+function queueSelection(state: Store, item: QueueItem, previous?: QueueSelection, engine = state.chatEngine): QueueSelection {
   const { user, language } = item.message;
   const text = state.readUserName ? announceAuthor(user, item.text, state.rules.words) : item.text;
   const candidates = currentVoices(state).filter(voice => voice.installed && voice.language === language &&
-    canUseInChat(voice) && (state.output === 'desktop' || supportsObs(voice)));
+    canUseInChat(voice) && (engine !== 'piper' || voice.engine === 'piper') && (state.output === 'desktop' || supportsObs(voice)));
   const routes = state.routes.filter(route => route.language === language);
   const fallback = state.voiceIds[language];
-  const key = JSON.stringify([item.message.id, text, state.speed, state.output, state.expiry, state.voiceMode,
+  const cloud = engine === 'elevenlabs' ? state.elevenVoice : undefined;
+  const key = JSON.stringify([item.message.id, text, state.speed, state.output, state.expiry, state.voiceMode, engine,
+    cloud?.id, state.elevenAuthorization?.authorization,
     fallback, routes, candidates.map(voice => [voiceKey(voice), voice.speakerCount])]);
   if (previous?.key === key) return previous;
+  if (engine === 'elevenlabs') return { item, key, text, voice: cloud ?? undefined };
 
   let reserved: ReturnType<VoiceRotation['reserve']>;
   const rotate = state.voiceMode === 'shuffle' ? (voices: Voice[]) => (reserved = rotation.reserve(language, voices))?.voice : undefined;
@@ -124,6 +135,7 @@ export const useStudio = create<Store>()(persist((set, get, api) => {
       state.muted !== previous.muted || state.speed !== previous.speed || state.output !== previous.output ||
       state.expiry !== previous.expiry || state.readUserName !== previous.readUserName || state.rules.words !== previous.rules.words ||
       state.voiceIds !== previous.voiceIds || state.routes !== previous.routes || state.voiceMode !== previous.voiceMode ||
+      state.chatEngine !== previous.chatEngine || state.elevenAuthorization?.authorization !== previous.elevenAuthorization?.authorization ||
       state.catalog !== previous.catalog || state.browser !== previous.browser || state.modelStatus?.installed !== previous.modelStatus?.installed ||
       state.obs?.attached !== previous.obs?.attached) reconcilePreparation(state);
   });
@@ -145,8 +157,8 @@ export const useStudio = create<Store>()(persist((set, get, api) => {
     if (voice?.engine === 'azure' && (!track.sample || state.output !== 'desktop')) {
       set({ error: 'azure_samples_only' }); return;
     }
-    if (voice?.engine === 'elevenlabs' && (!track.sample || selection)) {
-      set({ error: 'elevenlabs_samples_only' }); return;
+    if (voice?.engine === 'elevenlabs' && !track.sample && (!selection || !state.elevenAuthorization)) {
+      set({ error: 'elevenlabs_live_consent', auto: false }); return;
     }
     if (!voice?.installed || (state.output === 'obs' && !supportsObs(voice))) {
       set({ error: state.output === 'obs' ? 'obs_voice_required' : 'no_voice', auto: false }); return;
@@ -184,6 +196,10 @@ export const useStudio = create<Store>()(persist((set, get, api) => {
         text: track.text, voice, speed: state.speed, volume: outputGain(state, session.output),
         muted: outputMuted(state, session.output),
         synthesisText,
+        elevenLive: voice.engine === 'elevenlabs' && selection && !track.sample && state.elevenAuthorization ? {
+          authorization: state.elevenAuthorization.authorization,
+          messageId: JSON.stringify([selection.item.message.source, selection.item.message.id]),
+        } : undefined,
         sink: state.sink, output: state.output, title: track.title, source: track.source ?? '', sample: track.sample,
         platform: track.platform, authorColor: track.authorColor,
       }, session.abort.signal, prepared);
@@ -231,6 +247,28 @@ export const useStudio = create<Store>()(persist((set, get, api) => {
       if (active !== session) return;
       const queuedItem = selection?.item;
       stop();
+      if (voice.engine === 'elevenlabs' && selection && !track.sample) {
+        const reason = error instanceof Error ? error.message : 'speech_failed';
+        if (reason === 'elevenlabs_live_duplicate') {
+          if (get().auto) next(previousEnd);
+          return;
+        }
+        const current = get();
+        const piper = current.elevenFallback ? queueSelection(current, selection.item, undefined, 'piper') : undefined;
+        const length = reason === 'elevenlabs_live_length';
+        set({ elevenNotice: reason });
+        if (piper?.voice && fresh([selection.item], current.expiry).length) {
+          if (!length) set({ chatEngine: 'piper' });
+          void start(queueTrack(selection.item, get(), piper.voice), piper, undefined, previousEnd);
+          return;
+        }
+        if (length) {
+          if (get().auto) next(previousEnd);
+          return;
+        }
+        set({ error: reason, auto: false });
+        return;
+      }
       set(current => ({
         error: error instanceof Error ? error.message : 'speech_failed', auto: false,
         queue: queuedItem && current.queue.length < current.limit
@@ -264,6 +302,7 @@ export const useStudio = create<Store>()(persist((set, get, api) => {
     twitchClientId: '', twitchChannel: '', twitchLanguage: 'es', twitch: null, obs: null,
     kickLanguage: 'es', kick: null,
     tiktokLanguage: 'es', tiktokExperimental: false, tiktok: null,
+    chatEngine: 'configured', elevenVoice: null, elevenAuthorization: null, elevenFallback: false, elevenNotice: '',
     chat: [], queue: [], auto: false, simulating: false, muted: false,
     state: 'idle', track: null, previous: null, engineId: null, browser: [], catalog: null, modelStatus: null, error: '', latency: null, latencyDetail: null,
     prefs(partial) {
@@ -283,7 +322,7 @@ export const useStudio = create<Store>()(persist((set, get, api) => {
       const clean = fresh(state.queue, state.expiry);
       const queue = decision.ok ? enqueue(clean, {
         message, text: decision.text, authorColor, queuedAt, moderationMs: queuedAt - received,
-      }, state.limit, state.priority) : clean;
+      }, state.limit, state.priority && state.chatEngine !== 'elevenlabs') : clean;
       const reason = !decision.ok ? decision.reason : queue ? undefined : 'queueFull';
       set({ queue: queue ?? clean, chat: [...state.chat, { message, authorColor, reason, speech: decision.ok ? decision.text : undefined }].slice(-100) });
       if (state.auto) next();
@@ -319,6 +358,43 @@ export const useStudio = create<Store>()(persist((set, get, api) => {
       set({ auto });
       if (auto) { unlockAudio(); next(); }
     },
+    selectElevenVoice(voice) {
+      if (get().elevenVoice?.id === voice?.id) return;
+      get().stopEleven();
+      set({ elevenVoice: voice, elevenNotice: '' });
+    },
+    authorizeEleven(session) {
+      set({ elevenAuthorization: session, elevenNotice: '' });
+      get().setChatEngine('elevenlabs');
+    },
+    setChatEngine(engine) {
+      const state = get();
+      if (engine === 'elevenlabs' && (!state.elevenAuthorization?.active || !state.elevenVoice ||
+          state.elevenVoice.id !== state.elevenAuthorization.voice)) {
+        set({ elevenNotice: 'elevenlabs_live_consent' });
+        return;
+      }
+      const queue = engine === 'elevenlabs'
+        ? [...state.queue].sort((a, b) => (a.queuedAt ?? a.message.date) - (b.queuedAt ?? b.message.date)) : state.queue;
+      set({ chatEngine: engine, queue, error: '', elevenNotice: '' });
+      if (state.auto) next();
+    },
+    setElevenFallback: elevenFallback => set({ elevenFallback }),
+    stopEleven() {
+      const { elevenAuthorization, chatEngine, elevenFallback, track } = get();
+      if (elevenAuthorization) void elevenLive.stop(elevenAuthorization.authorization).catch(() => undefined);
+      if (track?.voice?.engine === 'elevenlabs' && !track.sample) stop();
+      set({ elevenAuthorization: null, elevenNotice: '',
+        ...(chatEngine === 'elevenlabs' ? { chatEngine: elevenFallback ? 'piper' : 'configured', auto: false } as const : {}) });
+    },
+    async refreshEleven(signal) {
+      const session = get().elevenAuthorization;
+      if (!session) return;
+      const status = await elevenLive.status(signal);
+      if (signal?.aborted || get().elevenAuthorization?.authorization !== session.authorization) return;
+      set({ elevenAuthorization: { ...session, ...status, authorization: session.authorization },
+        ...(status.reason ? { elevenNotice: status.reason } : {}) });
+    },
     simulate(mode) {
       if (get().simulating) simulator.stop();
       else simulator.start(get().receive, mode);
@@ -338,7 +414,8 @@ export const useStudio = create<Store>()(persist((set, get, api) => {
     skip() { stop(); if (get().auto) next(); },
     repeat() {
       const track = get().track ?? get().previous;
-      if (track && track.voice?.engine !== 'azure' && get().state !== 'loading' && !get().muted) {
+      if (track && track.voice?.engine !== 'azure' && (track.voice?.engine !== 'elevenlabs' || track.sample)
+          && get().state !== 'loading' && !get().muted) {
         discardPreparation();
         stop();
         void start(track);

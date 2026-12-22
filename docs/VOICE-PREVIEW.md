@@ -1,6 +1,8 @@
 # StreamVox 0.2.0-beta.8 · Prueba de voces
 
-El instalador **StreamVox-VoicePreview-0.2.0-beta.8-Windows-x64-Setup.exe** crea un acceso directo **StreamVox Beta de prueba**. La instalación usa un identificador propio, guarda sus datos en **%LOCALAPPDATA%\StreamVox-VoicePreview** y escucha en **127.0.0.1:4793**. La beta.7 usa su perfil y su puerto habitual **4783**. Si pruebas Twitch u OBS en ambas, configura el callback o la fuente de esta beta por separado.
+El instalador **StreamVox-VoicePreview-0.2.0-beta.8-Windows-x64-Setup.exe** crea un acceso directo **StreamVox**. La instalación usa un identificador propio, guarda sus datos en **%LOCALAPPDATA%\StreamVox-VoicePreview** y escucha en **127.0.0.1:4793**. La beta.7 usa su perfil y su puerto habitual **4783**. Si pruebas Twitch u OBS en ambas, configura el callback o la fuente de esta beta por separado.
+
+La [prueba local beta.8.1](ELEVENLABS-LIVE.md) añade lectura de chat con presupuesto.
 
 ## ElevenLabs en escritorio y OBS
 

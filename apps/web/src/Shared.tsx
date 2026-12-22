@@ -64,6 +64,8 @@ export function Player({ embedded = false }: { embedded?: boolean }) {
   const t = useCopy();
   const labels = { idle: t('En espera', 'Standing by'), loading: t('Sintetizando…', 'Synthesizing…'), paused: t('En pausa', 'Paused'), playing: t('Reproduciendo', 'Playing') };
   const action = s.state === 'playing' ? t('Pausar', 'Pause') : s.state === 'paused' ? t('Reanudar', 'Resume') : t('Reproducir cola', 'Play queue');
+  const repeatTrack = s.track ?? s.previous;
+  const repeatEngine = repeatTrack?.voice?.engine;
   return <div className={embedded ? 'player embedded' : 'player'} aria-label={t('Reproductor', 'Player')} role="region">
     {s.error && <div className="player-error" role="status"><span>{errorText(s.error, t)}</span>
       <button className="icon small" aria-label={t('Cerrar aviso', 'Dismiss notice')} onClick={() => useStudio.setState({ error: '' })}><X size={15} /></button></div>}
@@ -73,7 +75,9 @@ export function Player({ embedded = false }: { embedded?: boolean }) {
         <small aria-live="polite">{s.muted ? t('Silenciado', 'Muted') : labels[s.state]}{s.track?.voice && ' · ' + s.track.voice.name}</small></div>
     </div>
     <div className="transport">
-      <button className="icon" aria-label={t('Repetir', 'Repeat')} title={t('Repetir', 'Repeat')} disabled={(!s.track && !s.previous) || (s.track ?? s.previous)?.voice?.engine === 'azure' || s.muted || s.state === 'loading'} onClick={s.repeat}><Repeat2 size={18} /></button>
+      <button className="icon" aria-label={t('Repetir', 'Repeat')} title={t('Repetir', 'Repeat')} disabled={!repeatTrack ||
+        repeatEngine === 'azure' || (repeatEngine === 'elevenlabs' && !repeatTrack.sample) ||
+        s.muted || s.state === 'loading'} onClick={s.repeat}><Repeat2 size={18} /></button>
       <button className="icon play" aria-label={action} title={action} onClick={s.play} disabled={s.muted || s.state === 'loading' || (s.state === 'idle' && !s.queue.length)}>
         {s.state === 'playing' ? <CirclePause size={21} /> : <Play size={19} />}
       </button>

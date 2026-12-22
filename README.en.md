@@ -4,7 +4,7 @@
 
 **FROM CHAT TO VOICE.** Your community has never sounded like this.
 
-A local voice studio for streamers. Get chat from Twitch, Kick, TikTok LIVE, or the labeled simulator, apply moderation, and read queued messages aloud with Piper, Web Speech, or a compatible local voice API. Route supported voices to the desktop or the OBS Browser Source. ElevenLabs and Azure Speech offer manual previews. The Charcoal / Glass Portrait interface is available in Spanish and English.
+A local voice studio for streamers. Get chat from Twitch, Kick, TikTok LIVE, or the labeled simulator, apply moderation, and read queued messages aloud with Piper, Web Speech, a compatible local voice API, or ElevenLabs with explicit consent and a stream budget. Route supported voices to the desktop or the OBS Browser Source. Azure Speech offers manual previews. The Charcoal / Glass Portrait interface is available in Spanish and English.
 
 [Spanish README](README.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Step-by-step connection guide in Spanish](docs/CONNECT.md)
 
@@ -26,7 +26,7 @@ A demonstration of the Charcoal / Glass Portrait interface recorded in an earlie
 
 ![Separate volume, mute controls, and meters for desktop audio and OBS](docs/media/streamvox-mezclador.png)
 
-Download the [Windows 10/11 x64 beta installer](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.8/StreamVox-VoicePreview-0.2.0-beta.8-Windows-x64-Setup.exe) and open **StreamVox Beta de prueba** from Start. The first launch prepares the speech service. This beta uses a separate profile and local port 4793. [Windows guide](docs/WINDOWS.md)
+The public beta.8 installer offers manual ElevenLabs previews. Open **StreamVox** from Start after installing. The first launch prepares the speech service on port 4793. This branch contains beta.8.1 for local live chat testing. [Windows guide](docs/WINDOWS.md)
 
 ## Run locally
 
@@ -49,4 +49,6 @@ Install and preview a Piper voice in **Voice library**, then send a simulated me
 
 [Set up Twitch, Kick, TikTok LIVE, and OBS](docs/PLATFORMS.md) in Integrations. Kick requires an HTTPS gateway and TikTok LIVE uses TikFinity Desktop in experimental mode. The Tauri development host requires Rust, MSVC, and WebView2.
 
-Preferences stay on the device. Chat and audio stay in session memory. The integrated distribution of StreamVox by VoxTexto is licensed under [GPL-3.0-only](LICENSE). Our original project code also retains its [Apache-2.0 license](LICENSE-APACHE). Third-party components, engines and voice models retain their respective licenses and usage terms. See the [third-party notices](THIRD_PARTY_NOTICES.md) and [source availability](SOURCE_AVAILABILITY.md).
+For live ElevenLabs, connect a key with **Voices → Read**, **Text to Speech → Access**, and **User → Access**. Choose **Use voice**, set a credit and length limit, and authorize the use of credits. Turn on **Autoplay** in the Dashboard, then send a message through a connected platform. ElevenLabs receives spoken chat text and uses account credits. Free-plan access does not grant commercial rights. [ElevenLabs Live guide](docs/ELEVENLABS-LIVE.md)
+
+Preferences stay on the device. The local chat history and credentials stay in session memory. ElevenLabs receives text only for manual previews or authorized live speech. The integrated distribution of StreamVox by VoxTexto is licensed under [GPL-3.0-only](LICENSE). Our original project code also retains its [Apache-2.0 license](LICENSE-APACHE). Third-party components, engines and voice models retain their respective licenses and usage terms. See the [third-party notices](THIRD_PARTY_NOTICES.md) and [source availability](SOURCE_AVAILABILITY.md).

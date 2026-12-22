@@ -1,9 +1,12 @@
-"""Session-scoped ElevenLabs catalog and fixed manual previews."""
+"""Session-scoped ElevenLabs catalog, previews and budgeted chat speech."""
+from dataclasses import dataclass, field
 import io
 import json
 import re
 import threading
+from time import monotonic
 from urllib.parse import urlencode
+from uuid import UUID, uuid4
 import wave
 
 from fastapi import HTTPException
@@ -17,6 +20,7 @@ TERMS = "https://elevenlabs.io/vla"
 MODEL = "eleven_flash_v2_5"
 # Published ElevenLabs API rate for Flash v2.5.
 CREDITS_PER_CHARACTER = 0.5
+BALANCE_MAX_AGE = 30
 RATE = 24000
 VOICE_ID = re.compile(r"[a-zA-Z0-9_-]{1,120}")
 KEY = re.compile(r"[!-~]{1,256}")
@@ -65,11 +69,47 @@ class Credentials(BaseModel):
     key: SecretStr
 
 
+class LiveConsent(BaseModel):
+    voice: str = Field(pattern=VOICE_ID.pattern, min_length=1, max_length=120)
+    creditLimit: int = Field(strict=True, ge=1, le=100_000)
+    maxLength: int = Field(strict=True, ge=1, le=562)
+    confirmed: bool = Field(strict=True)
+
+
+def character_units(text):
+    # Overcount supplementary characters when reserving for provider billing.
+    return len(text.encode("utf-16-le", errors="surrogatepass")) // 2
+
+
+@dataclass
+class LiveBudget:
+    voice: str
+    limit: int
+    max_length: int
+    remaining: int
+    authorization: UUID = field(default_factory=uuid4)
+    checked: float = field(default_factory=monotonic)
+    reserved: int = 0
+    estimated_usage: float = 0
+    seen: set[str] = field(default_factory=set)
+    reason: str | None = None
+
+    def status(self):
+        return {"active": self.reason is None, "reason": self.reason, "voice": self.voice,
+                "creditLimit": self.limit, "maxLength": self.max_length, "reservedCredits": self.reserved,
+                "estimatedUsed": self.estimated_usage, "remaining": self.remaining,
+                "estimatedRate": CREDITS_PER_CHARACTER}
+
+
 class ElevenLabs:
     def __init__(self):
         self.lock = threading.RLock()
         self.key = ""
         self.voices = {}
+        self.sent_messages = set()
+        self.live = None
+        self.audio_busy = False
+        self.connection = 0
 
     @property
     def configured(self):
@@ -81,6 +121,9 @@ class ElevenLabs:
         with self.lock:
             self.key = key
             self.voices.clear()
+            self.sent_messages = set()
+            self.live = None
+            self.connection += 1
 
     def request(self, key, path, body=None, audio=False, permission_error="elevenlabs_voice_read"):
         if not key:
@@ -102,18 +145,132 @@ class ElevenLabs:
         raise HTTPException(502, "voice_api_response")
 
     def credits(self):
-        key = self.key
+        with self.lock:
+            key, connection = self.key, self.connection
+        balance = self._balance(key)
+        with self.lock:
+            if connection != self.connection:
+                raise HTTPException(409, "voice_api_credentials")
+        return balance
+
+    def _balance(self, key):
         subscription = self.request(key, "/v1/user/subscription", permission_error="elevenlabs_balance_permission")
         used, limit = subscription.get("character_count"), subscription.get("character_limit")
         if type(used) is not int or type(limit) is not int or min(used, limit) < 0:
             raise HTTPException(502, "elevenlabs_balance_unavailable")
-        with self.lock:
-            if key != self.key:
-                raise HTTPException(409, "voice_api_credentials")
         return {"remaining": max(0, limit - used), "limit": limit}
 
+    def enable_live(self, consent):
+        if not consent.confirmed:
+            raise HTTPException(403, "elevenlabs_live_consent")
+        with self.lock:
+            key, connection, previous = self.key, self.connection, self.live
+            if self.audio_busy:
+                raise HTTPException(409, "player_busy")
+            if not key:
+                raise HTTPException(409, "voice_api_credentials")
+            if not self.voices.get(consent.voice, {}).get("liveEligible"):
+                raise HTTPException(404, "elevenlabs_voice_unavailable")
+        balance = self._balance(key)["remaining"]
+        if not balance:
+            raise HTTPException(409, "elevenlabs_credits")
+        with self.lock:
+            if connection != self.connection or previous is not self.live:
+                raise HTTPException(409, "elevenlabs_live_consent")
+            if self.audio_busy:
+                raise HTTPException(409, "player_busy")
+            self.live = LiveBudget(consent.voice, consent.creditLimit, consent.maxLength, balance, seen=self.sent_messages)
+            return {**self.live.status(), "authorization": self.live.authorization}
+
+    def live_status(self):
+        with self.lock:
+            return self.live.status() if self.live else {"active": False, "reason": None}
+
+    def stop_live(self, authorization):
+        with self.lock:
+            if self.live and self.live.authorization == authorization:
+                self.live.reason = "elevenlabs_live_consent"
+                self.live = None
+
+    def _reserve(self, live, text, message_id):
+        units = character_units(text)
+        if message_id is not None:
+            if message_id in live.seen:
+                raise HTTPException(409, "elevenlabs_live_duplicate")
+            if units > live.max_length:
+                raise HTTPException(422, "elevenlabs_live_length")
+            if len(live.seen) >= 100_000:
+                live.reason = "elevenlabs_live_budget"
+        # Reserve up to the full one-credit rate for Flash instead of relying on
+        # every account receiving the published discount or on billing propagation.
+        if live.reserved + units > live.limit:
+            live.reason = "elevenlabs_live_budget"
+        elif units > live.remaining:
+            live.reason = "elevenlabs_credits"
+        if live.reason:
+            raise HTTPException(409, live.reason)
+        if message_id is not None:
+            live.seen.add(message_id)
+        live.reserved += units
+        live.remaining -= units
+        live.estimated_usage += units * CREDITS_PER_CHARACTER
+
+    def _speak(self, voice, text, speed, cancel, authorization=None, message_id=None):
+        with self.lock:
+            key, connection, current = self.key, self.connection, self.live
+            if not key:
+                raise HTTPException(409, "voice_api_credentials")
+            if voice not in self.voices:
+                raise HTTPException(404, "elevenlabs_voice_unavailable" if message_id is not None else "voice_unavailable")
+            if message_id is not None and (not current or current.authorization != authorization or current.voice != voice
+                                            or not self.voices[voice].get("liveEligible")):
+                raise HTTPException(403, "elevenlabs_live_consent")
+            if current and current.reason:
+                raise HTTPException(409, current.reason)
+            live = current
+            if self.audio_busy:
+                raise HTTPException(409, "player_busy")
+            self.audio_busy = True
+        try:
+            if live and monotonic() - live.checked >= BALANCE_MAX_AGE:
+                try:
+                    remaining = self._balance(key)["remaining"]
+                except HTTPException:
+                    with self.lock:
+                        live.reason = "elevenlabs_balance_unavailable"
+                    raise
+                with self.lock:
+                    live.remaining = min(live.remaining, remaining)
+                    live.checked = monotonic()
+            with self.lock:
+                if cancel is not None and cancel.is_set():
+                    raise HTTPException(499, "voice_lab_cancelled")
+                if connection != self.connection or current is not self.live or (live and live.reason):
+                    raise HTTPException(409, "elevenlabs_live_consent")
+                if live:
+                    self._reserve(live, text, message_id)
+            try:
+                audio = self._audio(key, voice, text, speed)
+            except HTTPException as error:
+                # A sent request might have been billed even if audio never arrived.
+                # Keep its reservation and don't issue another provider POST.
+                with self.lock:
+                    if live and not live.reason:
+                        live.reason = error.detail
+                raise
+            with self.lock:
+                if connection != self.connection or (live and live.reason):
+                    raise HTTPException(409, "elevenlabs_live_consent")
+                if live and (live.reserved >= live.limit or not live.remaining):
+                    live.reason = "elevenlabs_live_budget" if live.reserved >= live.limit else "elevenlabs_credits"
+            return audio
+        finally:
+            with self.lock:
+                self.audio_busy = False
+
     def catalog(self, language, search, category, cursor):
-        key = self.key
+        with self.lock:
+            key, connection = self.key, self.connection
         params = {"page_size": 50, "include_total_count": "false"}
         if language:
             params["language"] = language
@@ -129,7 +286,7 @@ class ElevenLabs:
             raise HTTPException(502, "voice_api_response")
         voices = []
         with self.lock:
-            if key != self.key:
+            if connection != self.connection:
                 raise HTTPException(409, "voice_api_credentials")
             for record in records:
                 if not isinstance(record, dict) or not self.supports_free_plan(record):
@@ -145,7 +302,7 @@ class ElevenLabs:
     @staticmethod
     def supports_free_plan(record):
         # Community voices can be saved to an account and still require a paid API plan.
-        if record.get("sharing") is not None:
+        if record.get("sharing") is not None or record.get("custom_rate"):
             return False
         tiers = record.get("available_for_tiers")
         if tiers:
@@ -167,14 +324,23 @@ class ElevenLabs:
         locale = next((value for value in locales if value.lower().split("-")[0] == fallback), locales[0])
         voice = entry(key, name[:120], locale, "elevenlabs", TERMS)
         text = SAMPLES.get(voice["language"], "1, 2, 3.")
-        voice.update(previewOnly=True, access="free", sampleText=text, estimatedCredits=len(text) * CREDITS_PER_CHARACTER)
+        category = record.get("category")
+        use_case = labels.get("use_case") if isinstance(labels, dict) else None
+        style = use_case or category
+        voice.update(previewOnly=True, liveEligible=True, access="free", sampleText=text,
+                     style=style[:80] if isinstance(style, str) else None,
+                     estimatedCredits=len(text) * CREDITS_PER_CHARACTER)
         return voice
 
-    def preview(self, voice, text, speed):
-        with self.lock:
-            key = self.key
-            if voice not in self.voices:
-                raise HTTPException(404, "voice_unavailable")
+    def preview(self, voice, text, speed, cancel=None):
+        return self._speak(voice, text, speed, cancel)
+
+    def speak_live(self, voice, text, speed, authorization, message_id, cancel):
+        if not authorization or not message_id:
+            raise HTTPException(403, "elevenlabs_live_consent")
+        return self._speak(voice, text, speed, cancel, authorization, message_id)
+
+    def _audio(self, key, voice, text, speed):
         pcm = self.request(key, f"/v1/text-to-speech/{voice}?output_format=pcm_24000",
                            {"text": text, "model_id": MODEL,
                             "voice_settings": {"speed": max(.7, min(1.2, speed))}}, audio=True,
