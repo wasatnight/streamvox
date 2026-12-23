@@ -1,6 +1,6 @@
 # StreamVox para Windows
 
-Descarga [StreamVox 0.2.0-beta.8 para Windows 10/11 x64](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.8). La publicación incluye el EXE, los archivos fuente y el manifiesto SHA-256. El EXE carece de firma Authenticode.
+Descarga [StreamVox 0.2.0-beta.8.1 para Windows 10/11 x64](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.8.1). La publicación incluye el EXE, los archivos fuente y el manifiesto SHA-256. El EXE carece de firma Authenticode. Para actualizar desde beta.8, cierra StreamVox y ejecuta el nuevo instalador sobre la instalación existente.
 
 ## Primera apertura
 

@@ -1,6 +1,6 @@
-# Conecta tus voces y el chat en StreamVox beta.8
+# Conecta tus voces y el chat en StreamVox beta.8.1
 
-Esta guía usa **StreamVox** en Windows 10 u 11 x64. En la primera apertura, espera a que se prepare el servicio local. La beta.8 se instala en paralelo con las ediciones anteriores y usa el puerto **4793**. [Descarga de beta.8](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.8) · [Guía de Windows](WINDOWS.md)
+Esta guía usa **StreamVox** en Windows 10 u 11 x64. En la primera apertura, espera a que se prepare el servicio local. Beta.8.1 conserva el perfil de la beta.8 y usa el puerto **4793**. [Descarga de beta.8.1](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.8.1) · [Guía de Windows](WINDOWS.md)
 
 - [ElevenLabs y créditos](#elevenlabs-y-créditos)
 - [TikTok LIVE con TikFinity](#tiktok-live-con-tikfinity)
@@ -36,7 +36,7 @@ Esta guía usa **StreamVox** en Windows 10 u 11 x64. En la primera apertura, esp
 - El recuadro **Créditos de ElevenLabs** muestra cuántos créditos quedan del total del plan. Se actualiza después de cada muestra y puedes pulsar **Actualizar saldo**. Si no aparece el saldo, revisa **User → Access**. [Consulta de suscripción](https://elevenlabs.io/docs/api-reference/user/subscription/get/)
 - Buscar voces y consultar el saldo no consume créditos de síntesis. Al pulsar **Escuchar**, StreamVox envía una frase fija a ElevenLabs. La frase en español, «Tu comunidad nunca había sonado así.», tiene 36 caracteres y muestra un estimado de **18 créditos** con Flash v2.5. [Tarifa por carácter](https://elevenlabs.io/pricing)
 - Si aparece un aviso de permisos al reproducir, revisa **Text to Speech → Access**. Si una búsqueda queda vacía, vuelve a **Todos** en idioma y estilo y borra el término.
-- El instalador público beta.8 ofrece muestras manuales de ElevenLabs. La rama de prueba beta.8.1 añade [lectura de chat con autorización y presupuesto](ELEVENLABS-LIVE.md). Con su modelo instalado, Piper sintetiza sin internet ni créditos de ElevenLabs.
+- Beta.8.1 conserva las muestras manuales de ElevenLabs y permite la [lectura de chat con autorización y presupuesto](ELEVENLABS-LIVE.md). Con su modelo instalado, Piper sintetiza sin internet ni créditos de ElevenLabs.
 
 ## TikTok LIVE con TikFinity
 

@@ -1,6 +1,6 @@
 # StreamVox by VoxTexto
 
-**Version 0.2.0-beta.8 for Windows 10/11 x64** · [Download installer (.exe)](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.8/StreamVox-VoicePreview-0.2.0-beta.8-Windows-x64-Setup.exe) · [Source ZIP](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.8/StreamVox-VoicePreview-0.2.0-beta.8-Source.zip) · [Release and SHA-256](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.8)
+**Version 0.2.0-beta.8.1 for Windows 10/11 x64** · [Download installer (.exe)](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.8.1/StreamVox-VoicePreview-0.2.0-beta.8.1-Windows-x64-Setup.exe) · [Source ZIP](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.8.1/StreamVox-VoicePreview-0.2.0-beta.8.1-Source.zip) · [Release and SHA-256](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.8.1)
 
 **FROM CHAT TO VOICE.** Your community has never sounded like this.
 
@@ -26,7 +26,7 @@ A demonstration of the Charcoal / Glass Portrait interface recorded in an earlie
 
 ![Separate volume, mute controls, and meters for desktop audio and OBS](docs/media/streamvox-mezclador.png)
 
-The public beta.8 installer offers manual ElevenLabs previews. Open **StreamVox** from Start after installing. The first launch prepares the speech service on port 4793. This branch contains beta.8.1 for local live chat testing. [Windows guide](docs/WINDOWS.md)
+Open **StreamVox** from Start after installing. Beta.8.1 adds ElevenLabs live chat with a budget and optional Piper fallback. Upgrading from beta.8 reuses the existing profile and models. [Windows guide](docs/WINDOWS.md)
 
 ## Run locally
 

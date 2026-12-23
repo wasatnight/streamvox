@@ -9,11 +9,11 @@
 Estudio local de voz para streamers de **Twitch, Kick y TikTok LIVE**.<br />
 Lee el chat en directo o desde el simulador, aplica reglas de moderación y reproduce los mensajes con **Piper**, **Web Speech**, una **API de voz local compatible** o **ElevenLabs** con autorización y presupuesto por directo. Elige entre el audio de escritorio y la fuente de navegador de **OBS**.
 
-[![Versión v0.2.0-beta.8](https://img.shields.io/badge/release-v0.2.0--beta.8-8A2BE2?style=for-the-badge)](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.8)
-[![Windows 10 y 11 de 64 bits](https://img.shields.io/badge/Windows-10%2F11%20x64-0078D6?style=for-the-badge&logo=windows)](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.8/StreamVox-VoicePreview-0.2.0-beta.8-Windows-x64-Setup.exe)
+[![Versión v0.2.0-beta.8.1](https://img.shields.io/badge/release-v0.2.0--beta.8.1-8A2BE2?style=for-the-badge)](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.8.1)
+[![Windows 10 y 11 de 64 bits](https://img.shields.io/badge/Windows-10%2F11%20x64-0078D6?style=for-the-badge&logo=windows)](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.8.1/StreamVox-VoicePreview-0.2.0-beta.8.1-Windows-x64-Setup.exe)
 [![Licencia GPLv3](https://img.shields.io/badge/Licencia-GPL--3.0-blue?style=for-the-badge)](LICENSE)
 
-[📥 Descargar instalador (.exe)](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.8/StreamVox-VoicePreview-0.2.0-beta.8-Windows-x64-Setup.exe) · [📦 Código fuente ZIP](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.8/StreamVox-VoicePreview-0.2.0-beta.8-Source.zip) · [🔐 Publicación y SHA-256](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.8)
+[📥 Descargar instalador (.exe)](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.8.1/StreamVox-VoicePreview-0.2.0-beta.8.1-Windows-x64-Setup.exe) · [📦 Código fuente ZIP](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.8.1/StreamVox-VoicePreview-0.2.0-beta.8.1-Source.zip) · [🔐 Publicación y SHA-256](https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.8.1)
 
 [🇺🇸 Read the English README](README.en.md) · [🏗️ Arquitectura](ARCHITECTURE.md) · [🗺️ Hoja de ruta](ROADMAP.md) · [📖 Tutorial de conexión](docs/CONNECT.md)
 
@@ -48,10 +48,10 @@ Lee el chat en directo o desde el simulador, aplica reglas de moderación y repr
 
 ## 🪟 Beta para Windows (10/11 x64)
 
-El instalador público corresponde a beta.8 y ofrece muestras manuales de ElevenLabs. Esta rama contiene beta.8.1 para [prueba local de ElevenLabs en directo](docs/ELEVENLABS-LIVE.md).
+Beta.8.1 incorpora [ElevenLabs para el chat en directo](docs/ELEVENLABS-LIVE.md), con presupuesto y respaldo opcional de Piper.
 
-1. Descarga el [instalador 0.2.0-beta.8](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.8/StreamVox-VoicePreview-0.2.0-beta.8-Windows-x64-Setup.exe) y abre **StreamVox** desde Inicio.
-2. Mantén Internet activo en la primera apertura para preparar el servicio local. La beta.8 usa su propio perfil y se instala en paralelo con las ediciones anteriores.
+1. Descarga el [instalador 0.2.0-beta.8.1](https://github.com/wasatnight/streamvox/releases/download/v0.2.0-beta.8.1/StreamVox-VoicePreview-0.2.0-beta.8.1-Windows-x64-Setup.exe) y abre **StreamVox** desde Inicio.
+2. Mantén Internet activo en la primera apertura para preparar el servicio local. Al actualizar desde beta.8, el instalador reutiliza el perfil y los modelos existentes.
 3. Consulta los [requisitos de Windows](docs/WINDOWS.md) y el [tutorial de conexión](docs/CONNECT.md).
 
 ### ⚡ Prueba rápida

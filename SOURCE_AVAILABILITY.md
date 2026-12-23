@@ -1,8 +1,8 @@
 # StreamVox by VoxTexto - Source Availability
 
-Version: 0.2.0-beta.8 (Windows prerelease)
+Version: 0.2.0-beta.8.1 (Windows prerelease)
 The release provides the installer, editable StreamVox source, third-party corresponding source and SHA-256 checksums.
-https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.8
+https://github.com/wasatnight/streamvox/releases/tag/v0.2.0-beta.8.1
 
 ## StreamVox
 
@@ -20,7 +20,7 @@ License texts:
 - LICENSE-APACHE
 
 Third-party components retain their respective licenses.
-AVISOS-Y-FUENTES-beta.8.md documents source locations, notices and correspondence for the Windows installer.
+AVISOS-Y-FUENTES-beta.8.1.md documents source locations, notices and correspondence for the Windows installer.
 
 ## Piper TTS 1.9.0
 
@@ -56,7 +56,7 @@ the runtime.
 
 Piper voice models are downloaded separately on demand. The Windows runtime
 excludes Kokoro-ONNX, Phonemizer-fork and espeakng-loader 0.2.4.
-ElevenLabs synthesizes previews remotely under the user's account terms.
+ElevenLabs synthesizes manual previews and authorized chat remotely under the user's account terms.
 
 This document records source provenance.
 It does not certify complete GPL compliance or

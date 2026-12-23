@@ -2,7 +2,7 @@
 
 ## Probar con tu chat
 
-1. Ejecuta la rama `feat/elevenlabs-live` desde la sección [Ejecutar localmente](../README.md#%EF%B8%8F-ejecutar-localmente). Cierra la edición instalada si está usando el puerto 4793. La versión local usa sus propios datos en `.runtime/data` y se abre en [127.0.0.1:5183](http://127.0.0.1:5183/#studio).
+1. Instala beta.8.1 y abre **StreamVox** desde Inicio. Si ejecutas desde el código fuente, sigue las instrucciones del [README](../README.md) y comprueba que el puerto 4793 esté libre.
 2. Conecta tu canal en **Integraciones**. Twitch usa EventSub. Kick necesita el gateway HTTPS y TikTok LIVE usa TikFinity Desktop. Para OBS, añade como fuente de navegador el enlace de **Integraciones → OBS**. [Guía de conexión](CONNECT.md)
 3. Crea una clave de ElevenLabs con **Voices → Read**, **Text to Speech → Access** y **User → Access**. En **Biblioteca de voces → ElevenLabs · Chat y muestras**, pégala en el campo de la app y pulsa **Conectar durante esta sesión**. Puedes fijar también un límite de créditos en ElevenLabs. [Autenticación y claves de ElevenLabs](https://elevenlabs.io/docs/api-reference/authentication)
 4. Comprueba el saldo, elige una voz y pulsa **Usar voz**. **Escuchar** sigue enviando una frase de ejemplo y usa créditos.

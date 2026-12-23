@@ -1,6 +1,6 @@
 # Cambios
 
-## 0.2.0-beta.8.1 · Validación local
+## 0.2.0-beta.8.1 · ElevenLabs en directo
 
 - Lectura de Twitch, Kick y TikTok LIVE con ElevenLabs en escritorio y OBS, con autorización por directo.
 - Presupuesto verificado en el servicio, límite de longitud, separación entre saldo y consumo estimado y deduplicación de solicitudes de chat.
